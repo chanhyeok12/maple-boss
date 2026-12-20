@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주간보스 관리</title>
+<style>
+/* 기본 테마 색상과 공통 글꼴 */
+:root{--bg:#22252b;--col:#2c3038;--card:#363b45;--line:#4a5060;--tx:#e8e8ea;--sub:#98a0ad;--ok:#5fd08e;--ac:#f0a050;--bad:#ef7a6a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+
+/* 기본 버튼과 페이지 상단 */
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 9px}
+button{cursor:pointer}button:hover{border-color:var(--ac)}
+button.pri{background:var(--ac);border-color:var(--ac);color:#1f1d1a;font-weight:700}
+button.x{border:none;background:none;color:var(--sub);padding:2px 5px}button.x:hover{color:var(--tx)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #1a1c20}
+header h1{font-size:16px;margin:0}
+.tot{margin-right:auto;display:flex;gap:18px;align-items:baseline;color:var(--sub)}.tot b{font-size:19px;color:var(--tx)}.tot .g{color:var(--ok)}
+.test{background:#5a3b1c;color:#ffd9a8;padding:3px 10px;border-radius:6px}
+
+/* 캐릭터 열과 보스 카드의 기본 배치 */
+main{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(205px,1fr);gap:10px;padding:14px 16px;overflow-x:auto;align-items:start}
+.col{background:var(--col);border-radius:12px;padding:9px;border:2px solid transparent}
+.col.ov-l{border-left-color:var(--ac)}.col.ov-r{border-right-color:var(--ac)}
+.hd{display:flex;gap:7px;align-items:center;cursor:grab}
+.av{width:34px;height:34px;border-radius:50%;flex:none;object-fit:cover;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+.who{min-width:0;flex:1}.who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who small{color:var(--sub)}
+.cn{font-weight:700;font-size:17px}.cn.full{color:var(--ok)}
+.bar{height:4px;background:#444a56;border-radius:2px;margin:7px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;color:#fff;font-weight:700;font-size:12px;flex:none;background-size:cover;background-position:center;transition:filter .15s}
+.gr{filter:grayscale(1) brightness(.8);opacity:.55}
+.card{display:flex;align-items:center;gap:7px;background:var(--card);border-radius:8px;padding:4px 7px;margin-bottom:4px;cursor:pointer;border-left:3px solid transparent;border-top:2px solid transparent;border-bottom:2px solid transparent}
+.card.d{border-left-color:var(--ok)}.card.d .nm{color:var(--sub)}
+.card.b{border-top-color:var(--ac)}.card.a{border-bottom-color:var(--ac)}
+.nm{flex:1;min-width:0}.nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm small{color:var(--sub);font-size:11px}
+.mm{font-size:12px;opacity:.22;margin-right:3px;padding:0 2px}.mm.on{opacity:1}.card:hover .mm{opacity:.6}.card:hover .mm.on{opacity:1}
+.pr{color:var(--ok);font-size:12px;font-weight:700;min-width:44px;text-align:right}
+.inc{color:var(--sub);font-size:12px;margin:7px 0 6px}.inc b{color:var(--ok)}.warn{color:var(--bad)}
+.income-ban{border:0;background:none;color:var(--sub);padding:0 2px;margin:0 2px 0 8px;font-size:14px;line-height:1;opacity:0;cursor:pointer;flex:none}
+.income-ban:hover{color:var(--bad)}
+.card:hover .income-ban{opacity:.35}
+.income-ban.on{color:var(--bad);opacity:1!important;filter:none}
+.card:hover .income-ban.on{opacity:1!important}
+
+/* 보스 추가 검색 결과와 난이도 선택 버튼 */
+.addp input{width:100%;font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;align-items:center}
+.chip{display:flex;align-items:center;gap:5px;padding:2px 8px 2px 2px;font-size:12px}.chip .ic{width:22px;height:22px;font-size:11px}
+.dch{padding:3px 8px;font-size:12px}.dch small{color:var(--sub);margin-left:3px}
+.empty{color:var(--sub);padding:60px;text-align:center;grid-column:1/-1}
+
+/* 편집창, 가격창, 말풍선 */
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--col);color:var(--tx);width:min(540px,94vw)}
+dialog::backdrop{background:#0008}
+dialog label.l{display:block;margin:8px 0 2px;font-size:12px;color:var(--sub)}
+dialog input[type=text],dialog input[type=number],dialog select,dialog textarea{width:100%}
+dialog textarea{min-height:70px}
+.row{display:flex;gap:6px;align-items:center}
+.dbb{border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0}.dbb .ic{width:36px;height:36px;cursor:pointer}
+#tip{position:fixed;display:none;z-index:99;background:#111;color:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 9px;max-width:260px;white-space:pre-wrap;pointer-events:none;font-size:12px}
+
+/* 넓은 화면에서 캐릭터별 보스 목록 배치 */
+:root{--cw:458px}
+main{grid-auto-columns:var(--cw);justify-content:start}
+.card{display:block;padding:6px 9px}
+.line{display:flex;align-items:center;gap:8px}.line .sp{flex:1}
+.bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.card.d .bn{color:var(--sub)}
+.dtag{min-width:48px;text-align:center;font-size:12px;font-weight:700;border-radius:5px;padding:1px 6px;background:#4a5060;color:#dfe3ea;cursor:pointer;flex:none}
+.dtag.hd{background:#6b3a3a;color:#ffb8aa}.dtag.ex{background:#53407a;color:#d9c8ff}.dtag.ch{background:#6e5428;color:#ffd48a}.dtag.ez{background:#35504a;color:#a8e6c8}
+.dtag:hover{outline:1px solid var(--ac)}
+.ptag{font-size:12px;color:var(--sub);cursor:pointer;white-space:nowrap;flex:none}.ptag:hover{color:var(--tx)}
+.mm{margin:0 2px 0 8px;flex:none}
+.pr{min-width:62px;font-size:13px;flex:none}
+.mem{margin:4px 0 1px 36px;color:#c9ced8;font-size:12px;white-space:pre-wrap;word-break:break-all;cursor:pointer}
+.addp{position:relative}
+.ac{position:absolute;left:0;right:0;top:calc(100% + 3px);background:#1d2025;border:1px solid var(--line);border-radius:8px;z-index:30;overflow:hidden;box-shadow:0 8px 20px #0007}
+.ac>div{display:flex;align-items:center;gap:8px;padding:5px 9px;cursor:pointer}
+.ac>div:hover,.ac>div.sel{background:var(--card)}.ac .ic{width:24px;height:24px;font-size:11px}
+.ac .none{color:var(--sub);cursor:default}
+#pop{position:fixed;display:none;z-index:60;background:#1d2025;border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 8px 20px #0007;width:260px}
+#pop .pl{color:var(--sub);font-size:11px;margin:2px 0 4px}
+#pop .rw{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+#pop .rw button{flex:none;padding:3px 9px;font-size:12px}
+#pop button.on{background:var(--ac);border-color:var(--ac);color:#1f1d1a;font-weight:700}
+
+.dtag{width:64px;min-width:64px;padding:1px 0;text-align:center}
+.dtag.nm{background:#3a4f6b;color:#b5d4ff}
+.mm{font-size:14px;opacity:0}
+.card:hover .mm{opacity:.35}
+.card .mm.on,.card:hover .mm.on{opacity:1}
+#tip{font-size:13px;line-height:1.5}
+.al{width:46px;color:var(--sub);font-size:12px;flex:none}
+
+.dtag{width:auto;min-width:0;padding:1px 8px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;text-align:center}
+
+/* 보스 아이콘과 검색 드롭다운 */
+.ic{position:relative;overflow:hidden}
+.ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+.sync{font-size:12px;color:var(--sub);cursor:pointer}.sync.err{color:var(--bad)}
+.attr{padding:6px 16px 14px;color:var(--sub);font-size:11px}
+.logbox{max-height:60vh;overflow:auto;font-size:12px;white-space:pre-wrap;line-height:1.6}
+
+/* 캐릭터 이미지 크기와 확대 표시 */
+:root{--imgzoom:5;--picsz:88px;--imgy:50%;--crisp:pixelated}
+.hd{gap:10px}
+.pic{width:var(--picsz);height:var(--picsz);border-radius:12px;flex:none;position:relative;overflow:hidden;background:#3a404c;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;color:#fff}
+.pic img{position:absolute;left:50%;top:var(--imgy);image-rendering:var(--crisp);width:calc(100% * var(--imgzoom));height:calc(100% * var(--imgzoom));object-fit:contain;transform:translate(-50%,-50%)}
+.pic.up img{width:100%;height:100%;object-fit:cover;top:50%;image-rendering:auto}
+.who b{font-size:16px}.who small{font-size:13px}
+
+html{overflow-y:scroll}
+main{min-height:calc(100vh - 70px);padding-bottom:340px}
+.col{min-height:800px}
+.onb{max-width:560px;margin:40px auto;text-align:left;background:var(--col);border-radius:14px;padding:22px 26px;color:var(--tx)}
+.onb h2{margin:0 0 10px;font-size:18px}.onb li{margin:6px 0;line-height:1.6}.onb a{color:var(--ac)}
+#dView{position:fixed;left:auto;right:16px;top:72px;margin:0;width:300px;z-index:70}
+#dView input[type=range]{width:100%}
+
+/* 보스 추가 목록의 스크롤과 선택 상태 */
+.ac>div.ckl{display:block;padding:0;cursor:default;max-height:400px;overflow-y:auto}
+.ac>div.ckf{display:flex;align-items:center;gap:6px;padding:8px 9px;cursor:default;border-top:1px solid var(--line);background:#16181c}
+.ac>div.ckl:hover,.ac>div.ckf:hover{background:none}.ac>div.ckf:hover{background:#16181c}
+.ckr{display:flex;align-items:center;gap:7px;padding:4px 9px}.ckr:hover{background:var(--card)}.ckr.have{opacity:.45}
+.dch{min-width:44px}.dch.on{background:var(--ac);border-color:var(--ac);color:#1f1d1a;font-weight:700}.dch:disabled{cursor:default}
+.ckf button:disabled{opacity:.4;cursor:default}
+main{padding-bottom:480px}
+
+.msep{margin:8px 2px 5px;padding-top:6px;border-top:1px dashed var(--line);color:var(--sub);font-size:12px}
+.pw{text-align:right;line-height:1.25;flex:none}.pw small{display:block;color:var(--sub);font-size:11px}.pw b{font-size:14px;color:var(--ac)}
+#dDB[open]{display:flex;flex-direction:column;max-height:86vh}
+#dDB #dbList{overflow-y:auto;flex:1;min-height:0;padding-right:4px}
+
+html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column}
+header{flex:none}
+#scroller{flex:1;min-height:0;overflow:scroll}
+main{flex:none;overflow:visible;width:max-content;min-width:100%}
+
+.attr{position:sticky;left:0;width:max-content;padding:6px 16px 10px;text-align:left}
+
+/* 난이도 색 (태그·선택 버튼 공통) */
+.dtag.ez,.dch.ez,#pop button.ez{background:#9AA3AB;color:#E1E4E6;border-color:#9AA3AB}
+.dtag.nm{background:#51B2CC;color:#F2F2F2;border-color:#51B2CC;width:auto;min-width:0;padding:1px 8px}
+.dch.nm,#pop button.nm{background:#51B2CC;color:#F2F2F2;border-color:#51B2CC}
+.card.d .dtag.nm{color:#F2F2F2}
+.dch.nm{flex:none} /* .nm의 이름 영역 flex 설정이 선택 버튼에 번지지 않도록 고정 */
+.dtag.hd,.dch.hd,#pop button.hd{background:#E16B95;color:#F2F2F2;border-color:#E16B95}
+.dtag.ch,.dch.ch,#pop button.ch{background:#494949;color:#F3D3B4;border-color:#494949}
+.dtag.ex,.dch.ex,#pop button.ex{background:#494949;color:#F17244;border-color:#494949}
+.dch:not(.on),#pop button.ez:not(.on),#pop button.nm:not(.on),#pop button.hd:not(.on),#pop button.ch:not(.on),#pop button.ex:not(.on){opacity:.6}
+.dch.on,#pop button.on{box-shadow:0 0 0 2px #fff;opacity:1}
+</style></head><body>
+<header>
+  <h1>주간보스</h1>
+  <div class="tot" id="tot"></div>
+  <span id="syncSt" class="sync" onclick="openSyncLog()" title="클릭하면 동기화 결과 보기"></span>
+  <button class="pri" onclick="addChars()">+ 캐릭터</button>
+  <button onclick="openDB()">보스 가격</button>
+  <button onclick="syncAll(true,true)" title="게임 보스 스케줄러에 등록한 보스와 클리어 현황을 읽어 이 목록에 반영합니다">스케줄러 동기화</button>
+  <button onclick="openApi()">API 설정</button>
+  <button onclick="openView()">보기 설정</button>
+  <button onclick="exportData()">백업 저장</button>
+  <button onclick="imp.click()">불러오기</button>
+  <input type="file" id="imp" accept=".json" hidden onchange="importData(event)">
+</header>
+<div id="scroller"><main id="main"></main><div class="attr">Data based on NEXON Open API</div></div><div id="tip"></div><div id="pop"></div>
+
+<dialog id="dEnt"><h3 id="eTitle"></h3>
+  <div class="row"><div style="flex:1"><label class="l">난이도</label><select id="eDiff"></select></div>
+  <div style="flex:1"><label class="l">파티 인원 (가격이 인원수로 나뉩니다)</label><select id="eParty"></select></div></div>
+  <label class="l">메모 (파티원 등)</label><textarea id="eMemo" placeholder=""></textarea>
+  <div class="row" style="margin-top:14px"><button onclick="delE()" style="color:var(--bad)">이 보스 삭제</button><span style="flex:1"></span><button onclick="dEnt.close()">취소</button><button class="pri" onclick="saveE()">저장</button></div></dialog>
+
+<dialog id="dDB"><div class="row" style="margin-bottom:6px"><h3 style="margin:0;flex:1">보스 결정 가격</h3><button onclick="dDB.close()">닫기</button></div>
+  <p style="color:var(--sub);margin:0 0 8px">1인 클리어 기준(메소)입니다. 패치로 가격이 바뀌면 여기서 수정하세요.</p>
+  <div id="dbList"></div></dialog>
+
+<dialog id="dApi"><h3>넥슨 오픈 API 설정</h3>
+  <p style="color:var(--sub);margin:0 0 8px;font-size:12px">openapi.nexon.com 에서 로그인 후 애플리케이션을 등록하면 API Key를 받을 수 있습니다. 키는 이 브라우저에만 저장되고, 백업 파일에는 들어가지 않습니다. 남에게 보여주지 마세요.</p>
+  <input type="password" id="apiKey" placeholder="API Key" style="width:100%">
+  <div id="apiMsg" style="font-size:12px;margin-top:8px;min-height:18px"></div>
+  <div class="row" style="margin-top:10px"><button onclick="testApi()">연결 테스트</button><span style="flex:1"></span><button onclick="dApi.close()">닫기</button><button class="pri" onclick="saveApi()">저장</button></div></dialog>
+<dialog id="dImp"><h3>계정 캐릭터 가져오기</h3><input type="text" id="impQ" placeholder="닉네임 검색" oninput="drawImp()" style="width:100%;margin-bottom:8px"><div id="impList" style="max-height:50vh;overflow:auto"></div>
+  <label style="display:block;margin-top:8px"><input type="checkbox" id="impPull" checked> 게임 보스 스케줄러에 등록한 보스도 함께 가져오기</label>
+  <div class="row" style="margin-top:12px"><span id="impMsg" style="font-size:12px;color:var(--sub)"></span><span style="flex:1"></span><button onclick="dImp.close()">닫기</button><button class="pri" onclick="doImp()">선택한 캐릭터 추가</button></div></dialog>
+<dialog id="dLog"><h3>넥슨 동기화 결과</h3><div id="logBox" class="logbox"></div><div class="row" style="margin-top:10px;justify-content:flex-end"><button onclick="dLog.close()">닫기</button></div></dialog>
+<dialog id="dView"><h3 style="margin-top:0">보기 설정</h3>
+  <label class="l">캐릭터 이미지 칸 크기</label><input type="range" id="vSize" min="60" max="220" oninput="setView()">
+  <label class="l">이미지 확대 (캐릭터가 작게 보이면 올리세요)</label><input type="range" id="vZoom" min="1" max="9" step="0.1" oninput="setView()">
+  <label class="l">이미지 상하 위치</label><input type="range" id="vY" min="20" max="80" oninput="setView()">
+  <label style="display:block;margin-top:8px"><input type="checkbox" id="vCrisp" onchange="setView()"> 선명하게 확대 (픽셀 그대로)</label>
+  <label style="display:block;margin-top:12px"><input type="checkbox" id="vDday" onchange="setView()"> D-DAY 남은 메소 표시</label>
+  <label class="l">목표 날짜</label><input type="date" id="vDdayDate" onchange="setView()">
+  <div class="row" style="margin-top:12px"><button onclick="resetView()">기본값</button><span style="flex:1"></span><button class="pri" onclick="dView.close()">닫기</button></div></dialog>
+<script>
+/* ================= 보스 목록 (여기서 직접 수정/추가하세요) =================
+   ['보스 이름', '줄임말(쉼표로 구분)', 월간 여부, [ ['난이도', 기본가격, '난이도 줄임말(선택)'], ... ], 공통 최대 인원(선택), 난이도별 최대 인원(선택)]
+   - 난이도 첫 글자는 자동으로 줄임말이 됩니다 (하드→하, 익스트림→익, 화면 표시 이름 '익스'도 가능).
+   - 5번째 값은 모든 난이도의 최대 인원(1~6)이며, 생략하면 6인입니다. 예: ..., [...], 3]
+   - 6번째 값은 난이도별 제한입니다. 예: ..., [...], 6, {'익스트림':2} 는 익스트림만 2인입니다.
+   - 예) '하검마', '하검', '검마' → 하드 검은 마법사
+   - 가격은 화면의 [보스 가격]에서 바꾸면 그 값이 이 기본값보다 우선합니다.
+   - 보스 아이콘: 이 html 파일 옆에 icons 폴더를 만들고 '보스이름.png' (예: icons/스우.png, icons/선택받은 세렌.webp)로 넣으면 자동 적용됩니다. 저장 후 브라우저에서 Ctrl+F5.*/
+const BOSSES=[
+ ['힐데','',0,[['노말',200000000],['하드',450000000],['익스트림',750000000]],1,{},true,true],
+ ['검은 마법사','검마',1,[['하드',465000000],['익스트림',5680000000]]],
+ ['유피테르','유피',0,[['노말',1560000000],['하드',5387000000]],3],
+ ['발드릭스','발드',0,[['노말',1320000000],['하드',3078000000],['익스트림',9600000000]],3],
+ ['림보','',0,[['노말',995000000],['하드',2385000000],['익스트림',7500000000]],3],
+ ['벨로나','',0,[['이지',396000000],['노말',824000000],['하드',2950000000]],3],
+ ['찬란한 흉성','흉성',0,[['노말',576000000],['하드',2678000000]],3],
+ ['카링','',0,[['이지',320000000],['노말',593000000],['하드',1560000000],['익스트림',4845000000]]],
+ ['최초의 대적자','대적자, 대적',0,[['이지',261000000],['노말',532000000],['하드',1390000000],['익스트림',4712000000]],3],
+ ['감시자 칼로스','칼로스',0,[['이지',238000000],['노말',479000000],['카오스',1230000000],['익스트림',4104000000]]],
+ ['선택받은 세렌','세렌',0,[['노말',167000000],['하드',302000000],['익스트림',1840000000]]],
+ ['듄켈','',0,[['노말',23700000],['하드',89600000]]],
+ ['진 힐라','진힐라, 힐라',0,[['노말',67600000],['하드',100000000]]],
+ ['더스크','',0,[['노말',22000000],['카오스',66300000]]],
+ ['윌','',0,[['이지',16100000],['노말',20500000],['하드',73200000]]],
+ ['루시드','',0,[['이지',14900000],['노말',17800000],['하드',59700000]]],
+ ['가디언 엔젤 슬라임','슬라임, 가엔슬',0,[['노말',12700000],['카오스',71300000]]],
+ ['데미안','',0,[['노말',8750000],['하드',46400000]]],
+ ['스우','',0,[['노말',8350000],['하드',48900000],['익스트림',545000000]],6,{'익스트림':2}],
+ ['벨룸','',0,[['카오스',4640000]]],
+ ['블러디퀸','블퀸',0,[['카오스',4070000]]],
+ ['반반','',0,[['카오스',4070000]]],
+ ['피에르','',0,[['카오스',4080000]]],
+ ['파풀라투스','파풀',0,[['카오스',6550000]]],
+ ['매그너스','매그',0,[['하드',4280000]]],
+ ['자쿰','',0,[['카오스',4040000]]],
+];
+/*ICONS-BEGIN*/const ICONS={"더스크":"data:image/png;base64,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","데미안":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAMJSURBVEhLfVVtse0gDMQCFmIBC7GAhVrAQi1goRZqoRaOhWshd3aTtPS8O+8HE8rHbnYDtJzbsKMPQ9yaWm9qUzu/1/Gh3Wqp1qQxYt36rYi1Whf1vduwLo39AsBdO4G1KQHxjckc3yJKdVC07COq6GssEwQe9pWtOUCSIJOVOMcRaxUHqshaGBMYKkhWnYT7pAWJPqCwIGVP3Wz2GBelGthSSvlvA2GqRx8iqCTtQMaZHcZyromwj3ERYaM9ad0dfRyWp4UQUTBwk8RiZAQ1SQIlvqHHnIOpiO0iNqpHFBpJ8pCEjQNK0goAriTIGvZhIyI2I3JOhGv36sA9CPCd9Ukc4BdtWOREmACYkwhjHgasuzeVYlsQteaJ3fE+cb6e+xIgLbntgvdB9D1+JwLLmtqJYkNFi1NHK5ekMIBOz0xuAC/wi+hrLpWiHrAKfdYy6kUSWIyNzuy3HScJk9mQbQImGceruCoSuiK0EbVhApE8lbSQmJY5mL7AV1XZWOgAxzyLD1VxQPKgUAk2u+9Y6BPwF+Pf4Fi3Yy7iKXLXZNZqu76TQ41KEjxE3mr4DZV3fZbNvXfr2m103DG8GsqxvEusUSQeJJ7tTYS3qRQ7q/CosvFO4GS9yXhZe6caXMIkJ2HzWr3tCiIWFQCt2U+pZqWw/dRqRxUbQYr1STZUbQuCjEnIwqfXadtKBN+TZG0X/ynI1N+820ZVUxDAPkbaVzi4EqUizuEeVHkRnCgwbjzevT5s7tN2tDHfNoIQCSSB9iBaDgK/cUmjNm6Tv1W4AwC+zsuu62Of6+P980PSJFO8wiDRnhLfih4i3B/1yJfhISA4CT52kuSy83TCuR9ORhIUi5fRW2aR9Tr2w+a22YB1+7Q5HgUAdwVJ8BWPywpsAvCMv+La0j7O74ftvb8y/hd0nXv6pddmh/pzkn8zxPxfQyHeIycKBX+AMh5/EV9WoOBR4eB5JEnQmh2xJhWtAACG3ec8ebrQ8E0bD1/nJDjTXzY5iZIEtUgi/iGhsI9FydvCVxLnx34Bk45vMFsYIl8AAAAASUVORK5CYII=","듄켈":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAMiSURBVEhLfZTvS5NRFMevM5yE6TJ1qzm3NefUptPMpYlKIZZiIjJCAgmi38le+CKTIAYRGATRG19U9rpe9SbEt/1lJ75nfq/HZ09dOJznnnvu+Zxz7n2uu7u4LpQXGzvinFN5+/iT3FvZVME37T3dl+TooCp7O7dlbHRShWvvnu3Ly/u7uudUPBgeVaq6sL1ZU2MmnfWbIPhGsNWVigIYnJK7PKgSTBDxYrFz4kiDthBdPN70L0Ahf0UFgFRv1gtBuw8/1OMwMHQQQhDmkDAI4PnckAZHKynYt//qVz0G2wENMjNnYLYOZwBBAEIAQBVsmYXA1yR6cgZ7W989hA4WBI3NqAhCX55JGKAB8vX17waIhWFttpyXtTtj3m9ocPQUBHYkEAphEEoYCAKIbQvOggeP+Wx5QCGn2m0nENuGIADCcyHACmyoEj4NELbDQsJAqAJ2C0FAaKwTYCvx7WIQGOGEWxOEYM6zAODoW1WDM7DaDqo6H+5PqvZ7+WTQgMVctqAACyKArWHgYrRbNqIXZCo74PdAth7MeJA+KxbEYGybvU2sAIDx0UmZ6uiTrZ68fEylFWJbiW/+Ww4PWfARpAOcoS0E2U4PT8qU65Q3rX3yJ5mU951dUuxJqA98+bP6yvgCb649kc/bP9WIdkFfHbvuKyLgjGuSouuQL7FeBfzo6pVxF9NzbG5u9onBV6sghJUUi0U5PDz01fACQAYLI6qbnJO4a5WbrlvmXZdMuPPqNzM9J4lEvRokCQCT9WcCAAcW5mcXVCOjbKZ+da0AxuzL125IqVSSTLrfrwMA0aTxxFsABgAo21ZihXYE0Rc4lVLIwq0ltfHg8a1JE0KxEOrnT+vnQg07WwEdjUY1YwgqZwUcjgduq+GtCFbEFkJn0jlpaWmR0siELC8v+71hQ3/GYLt4+NBBCLKMRCL6XRgYlra2NqnVag377dBn5X8jDLLeGveQjuNk7MA8cJFOIMGKOIKQ/kRS5trjCgMkOAghXCE0hkHYOlzZlbNxueiavF5y7aEQ+EPMf1efhEHgUKlUNBAFAMiqi3mb9ccghLH/As8yZ3h/6mgiAAAAAElFTkSuQmCC","루시드":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAL3SURBVEhLfZYN0fQqDIVroRawgAUsYAELsYAFLGAhFrCABSzkm5MApXv73t05A8tPHk6Adi+RIVCMUfQzhql36bXK6P2l+74lUxbvvYQQxDkvxQeJzou/712HWkjadn0C/geyQAuCuSdEuOlvckEhaL9SShrQDD2Q0Zq1f0B+QQh2gpaT1TYhCPwBmY4+Ycw7dRAceR9UkusGQ9cb8IA2BG0HSPu4vRydsKUFRN+ELMAB4QNyOhpDemUF2GK6Cqk7dV2XquUi15kiW7XVW6lv8AyqgQ/IBjELJdI6AgPE8xS+IXuiKETdLKcoZx2QmvLT1h9HAAVNlTnC2DekGYRzkd5Yyw1B36z3XP+EABBDVDcAmJNzhROCAAqhb4j2c5US6IFUtpK7cMo7E9h8haDjLBFkLMhKFSDN6jVmqUSScREnqFPdZYvZTiA3vUcK6YUVgBKDMJmmUN+rnWnJgaTVIlzyayxUUjJQmKDCco3aLHg2ZZ8sFZRMIekCRsPRxaOmS/IGwTgbS5JTkhyiOkbwDeFmN74gxwQXBlkBRselawYuTVpuUhNviAzs4SOkGCAIEKRXIejAJpeYNQ3LyZqIeqUkwSVhalKiKbokNdNrLKRpzGROAKlwEuOGjNoVgqC6qclcYSGtZA0MWI5Ny+UG5Uov9iUELzH4B8KxSgzBnBCJ9+5TXCyFgAEA/Y75VULaSpOrxioQBRLOTfONAdEFKS5KclHrSA0cnflnbhLvKOmOu4S4Taela4qvEqtwsuCcsQdDTwvOeuemkOTCf3K/xIGkl6qQ7KLQbS9A3cMFqQknpik1epqbSrovNCdVPF4+ABDFIAM3PJL0lPX3Oig52AG5KnWBEBzkmrt45/SEQOMPB6ezdTAgXNAFQOkuJ9d66SxY8nW/C849WMEQBPrtO2FrPhTuZH8koLMD6qPv+m+wXy34XhwetnhaT11D7Ltg+p2DVB8L+EuveW9Il4HVfAEmZIGwD/rGY3tPkN4rL1yzSkEfMf4BzSEgZT5gXTIAAAAASUVORK5CYII=","림보":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAJjSURBVEhLpZVtsa0wDEVroRZqoRawgIVawAIWagELWMACFrCQNyuwewvn68fLTCYt5WQ1O6UnhBCshMG2MHk8Pbf5EKLtcTTeG1Mxm1aPzHnOegrB8hX1uz6GV8DfnEQ9ZEnVIcQeUkKyNY0e30K+ATzxNWb3R97M6u5R1bBeqTxPPv4JYVzDuetnFQ1idoNscWyQNRXbQ7HpF4RIcnYlwDxU21K9QZY4Ncl4FwCgI022hvE7ZL6ST+PcKgJCL3rIESd/HkNwpyLccrU9TbZ/g2j3MmQhGUkB0RMHXpBE1XFwEFUAOfLssr2FsNAD6ly9IkDLdO5eAOYlFqtxsM37NbsKlufPEMlE4t62dWuNF4jI3L8nmj3MzcnzEaKj+s4A9yCiZOoBeInZZQMC8AahaSQ69qPLvp/+AAGQTLZs7oIMIdkRR+8RynyHXMn7sXrEbhtAdoGA6PB4vlhe5fofCM9UAbnaZ/DX+NwWb6ALwAEAgiPZUy4BnhC/GfpKWIwh+sIvpy+cLmBcK1yOACSTADeIemLbWcXzKMvGPFiM8eb8jjhf91lLLugLpO5NGoxx70DkT4ifpAvi1cTxVa4ewqJ6oD58c/L0u0/p/G+5QfrGC/CswmFv5MLfAYg3iF7gZOFPwO0jpWe1voBISg4BeGZlsSCZWMAxEg7D8AIoY3HPOb8F0QOXvCwNcFV4ArAW1+0GcalqdRdseMgmABUIoopcrh7gO7zuqV4iAcaxePSddms6WeqH4P68lwlj17ysQ8BciagAUxWYtBfkCfJK1Gi5qtB3I7kEohL1hASfIAIh4z8/eH4vFUn8WAAAAABJRU5ErkJggg==","매그너스":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAMaSURBVEhLhVYJ0TQrDIyFWMBCLMQCFrCABSxgAQtYGAtjYS3kVYdj2ON7P1XZmeHoTicQlui7RVWxXJIRkxFRCiLMzBcRKREFInoR+RisERHPfm8S9uufLYMklWIs4kBBxEIIC9SYeb8fdsMhCSH8i8RVpLxVOMEC/SQ7jZkzMxcd8zMEDUiIfG8qIpadhB18EaD/U8057nNULeXsc2d/+kkCT1KKxhJ88lJwLPwZLiYyTdFyKRZjdIemE18sUVWHEoDPiUvF6b0THWT4jiJWXInOSKD/WwqIK/KyQPH8ZXyQLqLAbCoY333pkwAN26IBIMg7iQP+QfJJNhXgvbzDI3TMunbQLxUn8En+V56mvYUrMPMNkrXICWfCASiT6Nx5a+xTzWETXQSmDjAT7kQAVh2LFxGIVTf5/9kkQaXYDSWjM3ME8PLEwRbpJPKxDxVr/g+SR81skZlf63xgp4g84VmLNASrJft2PYA2+LG7YE+NEVXYSPwBisOJXOA9RnWAHKPJHIcT6F+gKeqeP+1JvIjAXAk2wADASWfzc8PsAHGGUgJyNxQv5Tj1Jaf9PW3g4wenfxa2xszIj5VSzax42HJKHiJUBHzfV7RWm0UVK2WEDYpqTp/58AOJF4Ci4YlOEN9QUGux++rbXrD7slaKZVXrtbrSFToodszx7ERUF8lJRMwBlhFbeAbwq7dNgvf1jRA+GG8EDu4OM7HBPKYjXDDUMA9dCNx7qw6IcCFsrRYnwTccQdUd4NiJO+lZguSAbwlI6iwjzwQcIBiu1o6Eguhq1YHv3pxo3D0o7eP+GWsnETCJDfhOAtOgbkuVW61GMVqK0ROOxMaULGp0p1Sj9d6fUGF+wiZgI995E2uReLiIXXryiWQEDwPuiGL8qNwG5fm+jUp55mvcIYMTM5S+AP8+sKPwt6TUUh6i5eV+DgMpQAgXFGyPz/rHqNKo6D7mx96PvlyXW8i5IqGtdQ/TG0kuRr377Vdb+1KHHOF8jRKz1T9NeofhnNyQjOIHVVjkk6EOXmu0cL8sITzTAShvrR0FFTVMVESv/wC5l/DW8dYrRQAAAABJRU5ErkJggg==","반반":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAHJSURBVEhLndUNsYMwEATgs3AWsFALtYAFLNRCLGABC7GABSzEwr25JBsul1Lax8xO+et+JFBKTEF81nUXIpJtmoYE5py55kmUM11Ee2iiID5AXswdsBoAJQC2dWnJxRbygEX0BAspoNsoRQnK4xZyLHYiXAE+ASwWUsSW2vV931o8RBOvgmwOsJAHUtpbjiN2yAA9eBXNFVCW1E2NBT5BPyIylL6LRzAaenZA8t1m0WNpKP5mNF8iBbhDrkZTkcMg1/GF7+IRDc28SqyI7vDFvwA6Xe2xrX0DggP+y3fx5fNc1i8RDX5cvszHlyMxlnvckMUgOHg3Klv+4DNfIcfRj6jsi0NwTIslLSWR8zY6MBsDAkhj53WeKKd9yQBhJtleJHvgBmlwrkH6aUL0arQ8bSRHOCHdn5HIGWhLRfB5iwCQ9BLZHwOEsjwCh2QgnOsdghcapicDmsgZiEuBytzHBiH26gFpOkSfnK7cjEABBJCej6v19wHQMJKGXJRbJN8r81h7wIYWCh2Sp6AiWoip8/G/G1/cIQB0Q9+YQBTQdTsCTIkW4332CWj/J/7JwuOZgYraObcvzHeA/dttrxxMF2Kx/8ZetHb+AWgjS5JIy94PAAAAAElFTkSuQmCC","발드릭스":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAQpSURBVEhLjdVfTFt1FAfwCy+owbXooMV1hS5jrEBbHBSimROQNgMFA1Zt2oUMHRqIzrAYcY2NPChjpYlB97BXgx3bkBEbRWCVMUycumy+LDqNLySyLhmoZG7CyPo159z9ftxbWGKTb36398/53HPupSj+1l/QHkiixrMq4/PP44njSY7lahJLf9+QmQTgWlqGvdwt09Dih7fhEKfx13/hTN1EKLXMOZlahfKsZxoEvRrAOsgTTmJT1qOoiUZ1mPvylXUAFabQ+dpIREAUAoK+eQS75lH/7lU+sTxxltfc3j5kfznFq7YTKp5vsskbon203bx/ilelpHsUroNxPNn2NV5ousSjy6k6xjEUlXEEQhcbTsV1AB0j4E8AewAd8uKJnxlSnOFJVA7+BMIoAni+7SKnsu4NVDgCeCkyxhebC4o2BAQijmlHpmzpHMSDLx9EZp2PIxDjm0f5O3WSaSqQd6gFqAAVFtnhcOrOqTsShSErBwoV0yK0TaH9AqJo560d3/1S4nLDezgKY5YBCo2KIjARe3mFDhIvwP9BYsvAyHUgJ+thTE0DChUTkLaL7DyrRGanoYNEVzt9QV3xmoEoYqvAqb8A9y4aIFBoskKp+eMW3/Xmjz6Voe+EiG7Gr6iIgETSn1NtJIrhm8AWc6EEutypNUSEEAIEooVEZyLpI6vtjyL/HpAYV5HZzwAldguo7B/UQQKhY/Q997FCLC7cwdjcGrRRJ7E7WEMmVGRmBFBoB3VDkCvYroMIEVlZWeGVOm2LX9AhtA4BMJltDJyZAwbigNVUgKmZewhdnA5oES1A+fi36xJJB+jTs5jijuJzQJnTrY5L+1wEoIUIoZHRmAhp2fcaLl1TC6dnKKXu//w2UOqsQpmjSn3w4pmkA9puCKDXl2LpfEdCIucXgOjYNxLrmFtCqbMaFstOKNqHLgpr3yACaJ845+nbN3QQpbaxlUPPJzx5DmazDb7QKANbLXb1j1EAojCNRozHsq2Yj3kbunUQhUZna92ne8P2tAYZKXNUM0C/6owIIN+6HU2hMJSMTI4A3W+PSkDkmf4fdV0JzFGxmwF70QmUbh9WEQFQMfrQhQQ88FA2Au8PIdK3iHyrDQZjjgwhTZ98z9uE7TqbQMHrh1H8Si9c3hDqGycYEOFfYQLECIqbfMjbVgqLrQiRvmvYnGfWAZQDI7Nyu/7IRVRPzKDuix9Q3XMeTzXH0eBN8H9bidBdbTJZUeLZi9z8rdwFrQMDX60rno50nP5W7vOHfkf3sQXYd8QY0CFi/toQkl44HaB0nvxObnccSuJM4i6OfphC5ANIiLIhQmkPzKOl+TLHVujnQo83qyula/gCr0bjIzLdXUuYHAcjIoxkZGTCkKeOiXJg/z+c98J30RsCet4C9nrO6bqpfC6wDrgftLv6OP4Da7wLPerO/HQAAAAASUVORK5CYII=","벨로나":"data:image/png;base64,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","벨룸":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAL5SURBVEhLbZYLkeQwDERDIRRMwRRMIRRCwRRCIRRMIRRCIRRMQVvdUjvO3G2Vaicf66n1m1msH9baYcuy2L5vVnK2nBKvS1r5f11XS2m1nDOf83oyXfN5KdbaaedR6Q+2WD/pCC/AOf7LMSzDeUqWwgSkTaCckwdZsp3n4YBNEGsedcm2lUJHe4nD4QzPPIAUwB9ISjx7HNVq3V9A2GJ2EYKX4AyR1g3OPFWQv23FAf+BUG2oaOdJp0ipgsbZZTgaEE8V7uNPAcCR6jVAoQIpPmodfuBYtQtf7gQPeDPq4ZA76uUAQgKkdArKIH8U4BzeIUSHJrKZPQOiwwKNBli9XrrHYHAdyj8QHJA81EMqeg9IpJINgIMRzBb34EgB/tYL5wlhB2WPLm5SiQNCfoDmrto3dONUm1AoH5MhHS6LRSegDwhyS4sUaCY8RXMbf6OHnw8Esl3uVwUcoyUFUbR436N2Z0qVHA9QKAwln3YbBddQsSWZqsQUje76Sc0MhE913KI2HIB+mQYU+0fp8ql20NuJ39zrHtpc57imFJUDmmFhuoqdO+hV8QYj5yWvtmXvxhmiOdkw/SWUDAVPpeEaESBdjCYm/LeoraKFBX4NZ8buwoIk4D7M7t3sLmbPHlG6ZNXiHcDFMoKI9TPmIp4zuAlASG/F+lXMaNnsJjkG0Av3GUBA4jMnPraBgO9a2SK41ZZ+JqO1TBNEX1AzhHApCMNn1A/O0XmKnruQg55s6UdAAjSU/EKQEhwKiOrTWuO2vq/4ogrTFmBTECIQINdbE+0r5dvnQOadVGsl5Gp11EGbmvXGODx1dYhA11sTHBobWsM2DRzUtWMz648d9U3TAPTbrFeHPHVWEzWZh24C4JkGzR1j4KJt9UMkfidg5qxvtjw7IDPIX5jt3VHRdfwm3GlqCnTTmHCmCYO9mz0lIAKNtKGtMTeH2eM/NGAqZt13u9pJtaqbvnoBnVX8C/mA0NKAbWZ35cphGnMaO02d5L+33jT15xwqYH8wd0M6fiHBhgAAAABJRU5ErkJggg==","블러디퀸":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAPhSURBVEhLbZZrFSQrDITbAhawgAUsYAELWMACFrCABSxgoS3Uni/pnpm7d3/kNP1KJZVK4Lrvc7fW1FqVX5tq/a5bxX7u/2lVvTX1/vfzJvxfLHrLKjmq1azRslKM6q2oFl9jrRTNPjTHf40ASknmY/aiOYr5KTkr56TWmx6QopyjPeTjnNxxisGu/ADAnktrTq3xGOs51VtXycn+qzguSbX4Pf4/mfAgEnHN9kEMwe4BGACsZbZeoMd4dvbWWVtzdJVCBlW1uPXeAakGYCAhmFOAYrhUcjEn99lmZ+PwX7Z1P9c1j3rfqmUoZ+rUdVHk68LhLz2eam9EKu19axPtfgDNKfcOjs25VEpXSkUhRIXrMvvQlVJSjOHJICiQUYJXfqpmtQ71h7b7nCf6YwBrbov6uoIFHMJl/iqqc7qaRhsGRPFRFEBkhRBY8yMWA8DtA6T7GBDB2Dfhsn9wnnLSWktjDKerxPoAPVIu6UNdiskCSCk+EaLA9qFpjaUUs4Eg1zGHxhpKBFw/NWlKV1JLNJ1HNBrKeIGoT1GGvlYexVWrDxn12tVaV376gqC5QnmM2eR90dHpyqqxWncDMgcdXIwqa6hSLQOyMZDySpoecfrmWNaYOdNz7gvzmtSmEopGHaqZIgfdp5sILBNU1rnvrvvWzWhMQOh6F4KLwXqJ3llbo/evhKGKtJHc2V1nt6d3XHVrTS+y9QpqcufenPOrtrefHpmP/mbSmmablgUzSFo2Ad7GNMXVYj8DJHPoznH8zcQDeO0mk/FkAgg0UDhp25D7KCtF7c1UTsb3K9u36NJtI8ez+AKx9iB+JOwAt/bq3h/0DKrKSYf6tGJUUuSXNviGRp4xz/4G4b19BwjpAIBBFyA1QxcTNEv3UK3vZA5GD0BcmW1k+NblrQlr76XzC8J/61NsRgrr0Yt0fIy3wnT2WuEUIKIt2fvr3V9QFXUD5EOXgzAe5jMYAWG8JK3ZpZvB5wD0zlsrqMIpNWGmsV6APHRZ/+xuxbea1BKNFmvASKcGjdG0UZS29QyZzV7VqwsDYBeBU2TKg3ajclojUk8DQV10KZHfu9vOZpSsaXY2O+LTNzlZtoDwDZvUr/PDQDQKfcSsWR0Eus48KjY6gqmI0UJWa6Gcqr2Y1B4ItNlcY2jGqFF554cNnFv9bN/3vf7TJ7szBijk1OxTm/2BiVzYuDhcFK3ZtEY1MbwHjHcLYBj6icbbwXqvkr1PbANZbWn3rTOOXyep3waUIrum0/QeDhiSGIHRyJb5cxyCET/tdNtNTV2ci2zoPcPsNV7aYPzfGetrFPj95vff9x4f+P8DyFQA7qxQG7cAAAAASUVORK5CYII=","선택받은 세렌":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAALKSURBVEhLdZXLa1NREMavgf4JYndu1I1iIWgXFpWqm1oEH01DH6KIFbQ0wQfS+gApBRVjwdCd1geKoCS4cFEVF4KLFtGFoCJUq3YhCIKLInRRHPnm5jt3zrm3Ax/JnMf3OzP33CQSL+qqha/jje9ZEc8na8I8jLpE6Yl4Y3o8noPZ4syoiuuYp0Hx+ihZbCMLkgAQIcQfS/ZgTCtJTyaLKL+C5SF+NfF85Jsx4ry/a60nG1kQjodta0BsJOa16kWn6vDRFDQGZ1dpQdG/pb8pwPTTcWeO7xRhEOezYD7Ig/gAaxzmgNg5wrJACkl6V5fDxXWp01voz0/PVSGIle3euikbYh8gIfb01ph5VkUWlILAPG5ZXbZsXiUPKiWpnOqRK6WibiKEZmE+drzgIFAmhIC21ma5dqYoo4MH1GDi3IA7nW3b5NgJr5VYY0G2muDB1+VgIb6yx7p2yMC+FteicneH1z7kMLVg5KzEVuMgBGADTgkTQjD2bepOJshWRLCFJO9J4weSECzu2ZmX3zM1mRg5omNLv2YdiLIVsmUWxJbBGxVFBHAjIPgOcwsCGDCuoylBMMVYCNFKALH9B+T7s7tS7ut0FUEAlXo7VYBBMLKQ09dvOlACEYnwbhACNTXlVLncCuloy6s5tPD5teZRFDlt37DSXQLsfTf/R0GskCAPwj4DcL5/tX4Sggpg/KWWF5lrV8D9S0NqRMiTN7N6coA8CN90PngIBiJ71YwQ6OPDGzqmcyKaWwgqYQCUCWE1h3atlx8v7qnx/NSkvK2e9WC8CFhnITB+9WHOCbmDEGRvDgxgFJpbQEv7Ngfh7YIxZSpB+NVg88vp92q0nDCP4A2zV/jC4J7wmYj7gezdv0ZBzRtb1aBy+7GaIcfn1VuPdBw5D0JI99CwjqffE/d/kvwSA3S5XNANfSdHHAAmNAIMn7YKBA8UQv4Diicz7eiH0qsAAAAASUVORK5CYII=","스우":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAM+SURBVEhLfZYBkSQhDEWx0BbaAhawgAUsxAIWsIAFLGAhFrDwr366wzGze0fV3+lthrwkhDChKDQPRSwV1x0RO0oIAZQotkrJJp/7l3IpKLWhDDVxBP4ZulAmVpnQWOSH4dP4nuv6IX8fpSH3ibnMvoECARx8ycliBqZ5c933Nn53yH0F/Kr7QkwJiRHMx5YDaDPQewf58En37r4uM7Z0bs3ZTaM3tFZR+4DMZVkxGxNIbVhkIU9UepAG5MnjXyBBnOujQ3UCa5k+YQNjzm2cICpJtejCdRmkcB8S0zSWGc79iYSjKtAVUBr/AlCEjznQ50SbijYmau9PdFIsA+GOCfndZGkdUap5QW8I4GjKPC8z+J2yE2Sw/qSwVzFVyS9EXmqMFmKMEUMVzFydCrL4v0No5Pw8oXznclBgBbG2GcWdCkop5g0zTDVu7BiYL+QbcO6RFwMNc55RPJDrQs4ZRQR3yhYNN5ODC1uTbfyUgwjxtDnoB+S73m3hO3whv+jPXmEO8Of/RRO44X4GznEudJAvPAE+59H4s0exIUwZQR9GvqI5353e87PkuKP1KE6QQdg2Uoob9D24mAvc6DegSbFPj4bf/YCIyG6AhJxpcoP88mmcolFKctp6QMMKhV1Cqtih/AHxjXNjHoGLntHYaPKrDKSKPtXOmPSOwMO3ISntEqY3Z/iUe09jOpopp4IUqYxMpYwsgvcqeVp9amrn44rR2kmSZr2HLcKjIMyMv3twAiRNsDBHgz2z6HLJqHNZz+MIBJBc+thNkY2OnZXReARLx47EITrVjNK4A3QM5JysYTJdpXWEKybIcVU2NkZ20lYtbb7JTBFBWPqhNRd0LLDAlY6m+22YTzcutSIwPWcE1n3bc38wCi7qVsYPQEdHe0vzhBGy5twQRiJ9mMMht6dP8dIhoOtCfQ+WH86SbtN3FC5Jt4kAK/05DMDBfQn2y8IuqolGQGvWhc2bF8LFrD6HfYsVSXmR0EleXnTaNj5PZN6Ody52ZzBVrHMeIgL8XOxfK7yqc37uHf54yNn0lH5Hq8X2kpfcsycNoSjXBjPMKCxEXqUvxI3zIrvve8vfU4yUAP//af+ssgiRgj+bbt0il5D9HgAAAABJRU5ErkJggg==","윌":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAIYSURBVEhLhZQBkcQgDEWxsBZqYS1gAQtYqAUsrIVaqIVawMJayM3P9jOfLHfXmT+0kOQlgZIs1WSpPizVzVLNKSU7jtPwYGztZdd5+buOvfdJmFfBb9+b6wuQcxmQFQBzKsxFmK5hJORpqRZAYAg6IQRQ+jBb2imQAIyAjCq4SAi+WQ3eOacBFRTXtJJRBQEUs2UFsS0Mpj5MSKEOiZsNY+wNs6cDA6kt57kPCtN2eavUiY48BNoWJrGCRxhAGCeItgEAioG0nRFynYdLq6DtgCgAC/26vmTv7mK76EMIbBRUS53bxbYQpEGjsEZQhETQVAnbUXP+ExAhWg39fL3t3xAaAhKDrrSqJkJYzTjCWkkMGKXBPPi9+doBtIyg6WdkJZ7hIvi7f4KMTb6lIPqyGmi6VlgJzzoPAQIxOECcg/Cux5XCvCdy1O8LcuzL1YYYSEFMRO2iAHjVPF/1lupOAIAUvs9WptYhQLRToU0AsF2jZQRgvHq3V7msbKeLmVH+3bs9H9WD4p36DeItU0jJ2d5vs7x9rpDYCoechy/BBgnhgd95vH6FoJpC0PRD3lUcLU+VuO6TRPkddtvqEZ6qsVQr90GDQ3FPJpgItqgGWkG8GofgWfwrKyFjvqMaBG/l6QCMK4ifsv9A/KNbnU8dgkLagSXETwt+ogBCQIoPq9Dg9B0SCLQRsG2bK4JYBUWAGS7Lc/ip/w9+Jdrx6C9tFwAAAABJRU5ErkJggg==","유피테르":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAM5SURBVEhLjVVLT1NREL6JhsS4QAUUCK+ER2mppE+KFNryaKHQghQBkRpiTFQSEzcoMUBAVz7Cyp1u2BlJXLgyxo1/QNlqYkwMK2PcGlaO+cbO6dzbii6+zJk5M983c859WERkAWsHO1trBzsEWJbF6BuIU2o8w8C61eWyATm+3CivT1ZVGUi94dMCsinE5QAxLaiFsC4nZhPQZMHFSYqcT5cQ6inLxUHunBYiNoHIwhQLaBJ02nN11gA+auSYnBO44hEK5aeKQlokOjluIw9mkuYoAH1UiDsFRFTgv5CWaf505Lzc8Ogwx4TcuV9OQHK1mLs/UhRxPj36orWAPn99D5pHCxVq7JcoGFyatz0IIgCLO8NRioDUyFqETGPaEcCP38iXTCECzk5dPQFbLDyftYucS8RJ0NblZsSW88YfyUyYeDCbNPEjFUcN4HtTMd6rqj3N6Lkyww+HJ9ZLVu9wgoChyQny5VIUvXaR/TZfl4ljXdNcT4FsktcVlcfoxdNHBvARBylqkAsIj5XIjVNkLEGw7ZFuA4nBAmc6m9hi73jdCdp99pj23r1iQAgxfoELuciTGmtgNk0dMT/BhrOJElS2n2Fb72/jPAAxLQIgFrqU5X2di7UVmh4kVzLE6FsYI/FlXe1rMrYu2kHu1TFqjLrZ10KSB7GOlSTnCK+Fws5sxCCSH2Uy2MDcIMfgAzgWkLhvjlDLSDed8jbYJkEuLPZcqynybE+ztRpTXibwLw6Re6aPwR1fH6LwUsoWg4gQAtsP7pkXUsdgW7NBY3kSfL8Q8G5myLPQz6gONJNnY4K7kZgWEnKQivBfmyj8WPhzjw2Qnr2TNok1wRbybmXIszJKDcNdTIRCkIGkvq62BCJgmlEiRkhDiriBywOGQAg9d+cYL9+8ZiAmDUCAv/Igd/6CsYmC5f3nRLTHhfBFDCR6H/bj/ld798Xf7xaTa2ih758/0O6PdSbBGoCIrBHHPgTo5zcjIP92GaBEpCBkRFD8P0Aualydnf+epNw0QnR/4zYfHayTHFj/9Z5yT9boy6e3tPnwVvFODhPQXTmn0uQgBbkIwKLW1B8moCGEGogLKabQAphEJvoNh2WvSSdlGJsAAAAASUVORK5CYII=","자쿰":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAOaSURBVEhLdVVtteUgDIwFLGABC1jAAhawgAUs1AIWauFaqIXZMxPSd9/u2R85bSlkMpMPbI2Gq2Y83fBMw2dV4FOBO+MeCaMYrtmx1/Dn5c/eCkarKDmhJsOeDXt2rF4xSkJPhs9MwJ1gs1dcveBqht0NuNsLsnuSw2sNLD7pZDbM0VBzQjZDToaSDLMVXKNhtap3gri/4iB7VmBn3DPhuYren5WxqrnzNTB7w2gFrWTUkuQ8mRvBWjb0bGIRTGY1PKvAKBcp3t2wq2FmwypuOtQq7j1xrX4Asp5yngyt+jcDGDXrDAEagc3fxWSVjG6GywyfZBhnw0gm7clm9CpZXiZmko254n/tYY6SM6sBYgZjBIx+8hCBkmHVgtkqei1otUh/JZhStOr5SCZ2YQTh3pCwHAD6NDlg1Dlh8SCl28vzMHjQJeK+ACE7glAFBkKWXCdLschHSjMsgrSS9HP2okN0LglGf6uI/7mPIAQN6QT8mqFkB2BJ8z+N0ksuOuiKsihKjz6BRUFgRXqippGZHDBfo+KaTeVL45oAKNkBEpOIJt75FCBzcljEPx1kBdUsgL067mvglgJMvoNQtheE1IIiGVAqHuBBvvOgIp1NTkdz599rZCtjYOUE8mUOcuixo5974bNp0yO8/CmwI58n3CWLiP9uzl9MpN0xNSZrnvqGDMc0Uo48ZEAnpkry8qYFENdpUcrGMnuBTrPxAKULFpRPM4xDcHUNQu6N8o2ovSDSyyjM2PY09Qqr5/QAG4vj5IcJ9XcQvtMpy1z7D6MIMBjQBKKZc+YOpWJ0dMCByNy8+SAIR9DJCw+zAWOm0QhIsMhL5Mw01DTkvGzpnFJxzcv43xLmQTrit09nFgPzOHTmn8TTSdwTaspWVLqxWdTlrKpBdTCfcr94BXgg9+2so094juv0pWbcSvBUDzCRz2d7pbGDOW5GAx6usT+8yrj+uRfmqF4keypQ+gi29Pncl/eJxkNs4ETu7R0rdCa2a7wSipXuGo4YH/vxj0H7dxEA+01yRfL5HqZEnnxQe77H+PneG2djgGpQqvJ4jW+Vvy6tKFONlK8GZFVRmu8xokuOVzb75ct8GvAeYoURpGp6UF6VMB36GPnpC7efkaJBqCugiUH0zGunWemcrAimJh6Nic9Knpz8AogBOeRAdhx6UXjP/BfksOWasbIiOgear3PekHFLqtFUDD9S6ZKLUUNw3jsnj9znzCv+AN097CqbBcigAAAAAElFTkSuQmCC","진 힐라":"data:image/png;base64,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","찬란한 흉성":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAMsSURBVEhLfZXPS9VREMXvP1AEUhEoGdGipLQC8YGBSQslLaSwXg8sA4nQEFctUgqE2kQURJG6iCyK2miFlNmqCCFqE0oSRCBB7VpY0i9ufOZ5LvPU1+K8+2PmnjMzd773hczG6thU2Ryfdmfi95nWOJBrtjHGTtv79nKvrQX28MHu15ozHq1qMU64QWDBppw4zNofZk9QINjPNWTNVwGBP7/nE5fEAov52ZNmJGoJSRwiRc7IGpvAWZ2BQ2AtW9AEgw5CpmiLQT6CxMWDD0HDb5moXDhiUGl8ZIvhSyiovCqTxIKi8OQ+OjC0r68Arw49NjBXOf15caQ78Q7TlyoScbaiK3UH896W8jjUvmFZeL/FgqwLRK61bjKBtroaAwcf3R1I+PxpZgkQ6evKJiGJwSXe4EulEiFA3SGG4H9ACD/8OWfZLZSUysAdLu+fMGJtIKRMIKE7iuHn1IEkhIjNx3aZkDhvn+mMoaf+VryRe2bKGNp35iOERHUVqdaQexv+qaQLIgSMAJyhsfR8RIgUmZMBEfgPyncNNuD3fEaMqoSaKDSXvY3bVw7GzSuOxdo1p80Isf8eNIeMSIF8vIhvDuZwwR34ObzlqokANcFyIpB/nZ6Mv37M2Sjb4mwgZ5zrL4l/X9TFADF3omy8iK+7RMauXIjDvd2GN/eHC0Qgt47syJkA+4wm8rx/PNavHTcRX29IJaL1+4mHlgn4Mvkk+TBaR3bkUsnU5klEd4OISEfO1iwRokzdB3fHytLVBjKSjwTU/robuxPKhYgX4tCRuppYtqrEnhS9qJBma8vjyMVMHBy8GRu3rYsnmjIpE92H7zQTOVX1OmVD2SQEAeQfhnYUlIgA2Oc+EEVcdp8JWdg/I4TKJrf1nokAjDirm4oBUYT8K8E4M1xvHFQiiZCNLxtGOgYCEb4bfbBEAEL5eiDCM28iRO+Fevfk10SBM2XDETJIfeTsC3pqvEhb9fG8CMTLCfGB6hCO1Jf11PTHBPaKiRCcAglcOMQN668nIQRYcwgn6xb3PegF0DOCjzpSYmQioTB7Z9Q6i2z0tGDQARFB6t809nU3zIuJgH+GQ5MkDhhE5wAAAABJRU5ErkJggg==","최초의 대적자":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAVJSURBVEhLdZV9TFNXGMZr0MRlLtsfuohOcVOMiVlc4tdmBR2K06IUqKi0VqFoW0DAUuRDhAKFsiEiyESQApUBm04mOkFk1CoUS6mwRUUUXHQ6TLbE6TKzucTkWc7b3ZOW4JM8Oee899znx3vuaRDtkMVDFqbGVqkWkRFxiNqWhFMnm8FkqfoeUqkWYVINSgoteP70BVy9d+iZ0zqKnMwKKBV6KLfrcNrSRfXG2kvYGaWHZq8R++KKsVORDpFcloCI0FhEhmkhj0yEUq6H03aOXmhtvgapVA11TAY6WvqoVlNxFjedD2neb7uPnMwvoY7ORnPtZapdsd5GQUEDErTF2Bubj6ioNIi2h2sRHhqD8C3RZK06kTYzXfjmKuorW9Fz6Ratu84PQLevACWmeg662fsY7d86ceG0HS7HA6qZT3dAKT+AmF1ZyC47BZEsdA/CN++GLFSFJE0yxsbaaOPdGz9gsNt9NEy3HWMoNdVDrcpAarIJJYW1/Jmg4ft/0Gi+0AmlPA364ioUfX2edaKBPDwelvqjGPutnTbdvWXmL7pso7hh+5nm1vMDSIrPRed3LloPdj9A2xkHBu3urgS1D9/hAMvATxCpdqajovwwXD9+5bWRqc/ajeJ8M0zZ1ei3jlBt5MbvNPZbR1F59AxUyoNI0x3BuVY77PfcsL9e/ssBTKK9yoPoczXj73+eUGG0e4hG6+UTMB48iuQ4IxLVuWhpsFF95eq15DD5LhQaqslaVQ7yDCfQMTRMe67/8pgDCGI2H8HDR+6bY2+5TmNbeyl0CalQRu6DWpkBncaIuX7zMeNdX3QNDaPz9h08fQoOykotgz7xcxjLGrzCmZpuDkHU46j3Alhtx5CSkA7ltmS8+dbb3IbjJ7zsCcrUl+KLgpoJAeW2PoiudFdToa3e/WOqrjbyYBagPZD+Wgug0vLjaLrnvhyCBh49IQBBPAE9vZU8nNmzk+CQzWRPiNAR83iI0MWvz/50Q+xnHfRAACzx/4Dm2zd8isXz5yFEvIKDCJCeifyTJ1HV1o6mXvf3HC8GuDbqvm0TQtZ8tJhDmP1mzqDa1KlvECjRYICpzkJ/7aE6Cw9ma2ZhLoggo1eHKTRgTSCFBQWIoVAoIBKJCOI/ZzbVo2NioFCpkFlSQhAmBmlix8X8P8QTwCEvRsYIwoJZmD5VB4lEwiFCNzGxsUjJykJZQyMPECBME3VBV9g1WEWLyVOmYNnSJSgrL0FwcDB9l8TkJBoZhDpRqSCJiMCxxiZ65+WrVzywxjlAFuR6/ox35QUJDBAThHUgWbXcC8Qg8pANmDVvHlLy8mGsO0UQQY29fWh0OPlaEEG6rpSDgRiky3qRAwQzAKsxR21aD8laMZYGBhJEEDsyBrnYY+fBXh++piYfzAKEHdl4G/LzyAJMqlBAFrsHusIiConPycXuFD3Nkw+bECzbSObHxQDsRU8AuwDM48MTondwiHjTJixft566WLNRgtgUDXeRuQD+Hy4gaEt/H0TFRblekNeFCw4Sr8AGaRgi5AqsClqPZWIxxEFBWBkgJo+HtDodEGVn5HCIED5t2jRypSkb7U1V3GzNQKvXrcM706d7WYDINQqCLAtYSpDLAy73/xMGEoJn+fry8BFHB++AzVlt0qRJ8PHxQYh0i5c9gb5+s/lH7+y1uyH74w6hyGigjhhkoi6YWXiWsYDsv2gRFixcSGaQtSGfQRodBkWCEnnHswl29boDFbV1bghz2v5s/g1WfvIxgWbO9OU15vCtkfCZPJnMQO/NmYu5fu97eaNMghidio6MgdT78/AfVPR03kHADwsAAAAASUVORK5CYII=","카링":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAToSURBVEhLldRdTJNXHMfx58ZkiRfLspgsXm03e4uLmCxjiHWA2FlRAXFgW1teKgVaWimFImBVVBQyxgzLgotKWEKC4ESDy3C+oMYqEjUKKJUUsdgGipSmRUDJWH7L+XfPoS3uYhff5Dwn7f+Tc/qkQltiHu40a4Chrbh/ei3qjRKK9nzlmLCpYa8xwKa0UsBJTP1SjJd7tHicnsHrTEymQvfEBI64MwmxJOoWEW8hId1Fx6hQJBIYkCsxIFctAQhhw/52ZXGAZWvNwRuHPgxgMWC0ogw9qel4lBEcMKDYhVFdAYZU6iXDwxD4NBy50Z4FzNQCnvwwhAGBmkrKnqPBw+/S4T94gACWONC2bed/IO4CYK50sUkDAQyNBJx5WgLmz5zAs92aJcBgVh5ef18fjvRKC4L3LwKvLRxghQIuk4kDkadggNNYQkBfevjVCb3RjWAxSMwSq+IA7rQS4DGbOeDbb8VzbR7GiorCTsGAoex8en6yM2cpwjorSwwCIQgDxkrNVCjCvuwpKeGAQ6sPIloDR+yKXNjSNBDqNygAfz7Guy1oW69H66pqQugU909g3FoWBhBi3UeD/FUHORKoP07IsL4Ygxo9Xh2qRZ8ifxFhAIutGfJrVC5HHsvVGDEUojt5O9DRRAguNNOa5T9QxdesEXMFnpsrMd9wggBPdUMQCa3tiwa0xtQQsnC6Gv1pCvTLlRwZNOj4wKnKSkwfPsyfR00WDGTlY+ZILWaP1sG2IzeIPJOdgti1LTupK5JCjtzduAV3U1MJeb7HiIHMLEwfqoLbaKRrcptM8JhLMbm3HCMFRlxNysD0gSNwm8pxSSqH02iFIF4VS4Qux0s4cmtzMm6npKAxah2eZGfjnlKFCbMJdpUKP0ZtxaBcSTnUmehTZBLyIs+Ie6m7CLGrDRAwY4AYg8TT9Bs3E/SqrhDd0iSO/LFRxmNI6HPkHlvfTclZPIn4homIa1/wDWNIl2QTLiRuIihyoL3x+JK90PX1pGwITl1NEIk4iQj05ajx50YZfpcm0cD/09OmVnRsNyxFbqSlUfSPW1KMzgQZzsV/ix8+l6BoxaewLFuJrjQVZnu63prOWI3Y3fsg0VqRoLLgqK7q7QgDJqsssEmT0BC1Fs0xcdCt+AxFyz/C6fc/wM2EWPSWlAFeOxAYBl4OYt7Zx4HVZzqouGON2CwvgTDWWQwWfD8Fw0lci5NSDHBVmAnpWCVFx8o1GEn8mFro/DkIzI0TgomnmB97AYdvEin9jyg7XqPlog1CYMiKN7NNBIwaCvlwMREhaOUaTOpTKY74nMDEE2DCDnjHgYUFFP/lp94A8I97IdibdxAQOnj+wRXMXm6nQqHly96Dt2MHRcO9DsDnAKafAf5huM61An4fbga8VMDlgb+nF8Js3y4suM0AzgIYZDYwNUhA6JV1xm0jpK3uCDAzGkR8TrjPt6BnbzmFKXdwPzABuIcJaF+rguCpNeDlsUK4qrTw1JZhrq4JjVkm/ruI0OjhCqS/+yFBHPsXimzuUXA4a7a+BcLt9Tpc+0aJ6zG5uPWVAfei9Wj/JIUPYzWuloRBoVho0V9+jYKEFD6c5SjaD+F8vBIPymS4lZGHizGl6IrW4OE6NQIV6cCwgr7MTtMSm4BTsRvQKUvmEOu3tkt4Z9ly+txVmTpsOIvt/QO1KaQz2BlhbAAAAABJRU5ErkJggg==","파풀라투스":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAANtSURBVEhLrZVrreU6DIVNwRRMIRRCwRRMwRRMwRRCIRRCIRRCYV057Z4ZnR+jc3THktXdbnV98bNEP7NORI2IWLoN0TjStRGzNbXVY4KI8+tLPzFW8zUOjnou7raaT3TzkxtIALZQkPj64o9MWo9xXsEJFMTXga8HIJb7jfR/mYja0LHRc6P5eq4xwerrTec/MSYWJ+kpNkDdD0mz+/xxef2fGPcYm7ttllYRBBNNYZ4iMpl51LPXf2xdVSMz5wIQa6Oro6lDPaCqMFO4272WfxX4q0lrtvfeeO0AmGvda4yJnguaqzoOqv2Cyr/q/M26R5YeKoIi1U3O+WGiaaCPg2oMaQ29CbT370MyYqy1kWsj1kHsc0GF8JzwHBANtFjQcdAsIMxoTb4NkYxYlZIClHDNyyeiGsY6vd52ftq6UiciaPJdCEsX9WNjX0AJF+DjBYyNO5QF+YCk9e9DuPVuOc940/MR/0RUkRTE5rkDKu+QihpE+EKqj2sVmAgF8+33elYD9gwVU9ecp8pegiV8xd8IPlFULcQnxCbaB8IMyjDMadjLcXZcr99jVK9XuDQL2MzXR+wj/Lm/u2ue5/T2QmKjWT6RvEFX+S5gFSAVIzsyOsJroAzqCZ3nLsYS/H2tln0AlSq2eb1SJn9CzknMNHhvCFF0ElBTUE1ytaLl/X2HrQSrk+48POLPkizRB8A6fkG40rVXYPaGTYLBCvSFQQYu4fo+TIBig2rQ3s4pgU8Xfe4/aSrA9XufaK2BNgtA5YyghkEOp0pTwLK2bNSmBVs8OX9T8qcovaKfKKgnuAcsBvYBCBfCmESwrtBKkQjMHWb+dAfxfUlig/U97S/BeCL1dWEFqGU5xrxrZ+0DKkASoRPd1TDmuoWuMFUNaoKuhG56o2nmt+tqhRSYc4MSIH1P74naoXevjXk1qABazgVp8BS4B8ITGQlPxjyEBUKEYKbjLL2n5Z6QqpnmbRSPxD4Ha++rURNfWaAChBHmZlRgV6xAoTBneBLGqf8JKxemL2R1lA40a7de1BzcDGPOm6ZKM7GA7oJkkHXCBGG/gPISzfV4RVEegzBy3Oh6NYE3qFdJ6dZCuiHHuNGItFol0C53qMmSEJPg47eXYM7fPvYDrNRZ8BW3oFsraQLWvF/FqoF53ChE6lAdaxr+Ay0JLR2RY8XgAAAAAElFTkSuQmCC","피에르":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAARYSURBVEhLbZYBEewsDIRjIRZiAQtYwEIsYAELWMACFmoBC1j4/kl6d+/9M+9mMm0PmiWbZance6575xvd/Ree0fEeY07vndFHRs/575wxRo5953z/j4j8EknEKmLt36EV0YKqcfxAh1MuXQcqlknjt9bCzCil5DVCRHL8L5C/gfyX3NQoWn4Ay3YCiCi1Fs453HsTKFauqpk87gPwHyARL0CsvFnl8QcGGademjZU3kSRJK61Vp7nobWWzxF774ygUgLxf5VoxcTYbb3Jg41xuX4TpGtPkN7rjx41zQpeit4FrL24XOacyPAvur5VRKnWYMO0lfTgcOtLVRVnz8Y9hgSVAfKlSHu+E3Qu3wwfbyXBmbWeJYsYpoXtm90eRnfcnK2HpzwJMEcDKs98FxYAVRvLHoZstp1c0GOXoa8SpffBc+Gcmyvz0mFClc5azjlOU8cCwA1QoHG30OwFiuT4YQ/DtTGSgYWrvyBRTvxCH1I6XgdPPfQaHK0QJ+c09hS4wsgmKRyBIXRTusVchUd4qtCkZtVFGlGEzA9I9ZWSbTYZsti7JzXPruzVOG2Cb6QUahGeNphWKUF1ULgEpuChOlfqtKTxV8mYC5FKa5YlqzjP6rQzKK0xdXHXpNtgyMznrZenTLxpKvKUSjdBA+Ax2lF0KH30t/HuAytO9QoYzxaGG6M8nE8TOc55hPJs7NmUsbl1cFrQM37SlibUbdhSxOUFyV1aGqV2Wm88SymtMnbl1s4tAXK4j1OZyLOwkP2etOXspglSpKIutKhiWwJFjATpHbWaQLUMRjPu6Jw5md2Yupk6sb2Qu3MB53nQWpC70NHxaHJs4vGCRPIEez4gQVetPZsuVuiyYG/a1JTorCEGRwNkjXTkkGL9VGN74sUpzajRh67oVMpS6tJPJeFdYlmqDmPKww3lXEfHZq0n1WdnoyX2SeypA/ciZmEGzDDBIsg2ZAhlv0Din8Z7c9SEjlGG0tIaNrNPIv2657XxOehzvq4qQkjf56TMyeid0go2NUPGn/g0PqgySg/pKVKF0WfS0lplqr7aD2dd62M/r5WvAFFlr00L+sIB+quw9EP9qeulq7jgYXr1PWimd6wUTq0gwvgAfQ+o+KXb3suzdzqxtfLSph+QdOuPhCNxAGS5rpRRKUU5LXby4EYVH5CgLA+oUGUwkMdsy/Mkrnm+tM5YK4+PmCd9OGVbqiIaZcuQKbTpzFIzeVTSow+xcg2DDAd5gVeMqbL2TtsvtaYP5pz9fK0+NqNkNcmnS4Z5YdeaSYKq9rlG8lnKDyQW8MR49M57AgSFbW1OAMWh9fbkPUb/cClMEx5VHlNOMe4n4j6SRsQCsroPldGruc/74eGDfX8gcfw2fG36WEh1rLZ8EVOohWkh7Tj5Xpf9VnX+rrJ3+trvnqvOOpe+H3rQld9d8T0VNhL7IF05dnHJlyO8tfw/lJIR9+45VmNO0LfW7/srxiNXPEf+/wBuPUnsQQI1QQAAAABJRU5ErkJggg==","가디언 엔젤 슬라임":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAHESURBVEhLlZQB0YMwDIXR8lvAAhawMAtYqAUsYGEWaqEWsND/XsorSdNuLHfvgLTJ16TZpuk3yznNGc92obGcjr8n+5w9BcA+QoYLAslbb73r60HEMUhCG61rP9dc1eII6zAJzQVWf95KvF033wYC6ySitW2Q/R2IBWlADMX5DUSJpbnEedC931QBgECGbcv7uYoKxMYMICUQLdCg3ib4Yn4JYE2biO1gF3oTpc20S7eEagEawnap/UMzlSAQKv5Q29SDEKBjRrBuJRoAbenlIDox2j5qXb00PcZICGGN71Q5QBlfVkJwPWD7g+Tl37ACKgMR5GkSXADG+DX/MxAHQOwrQASI8fsaWe5ja+4u9Afg4gZzGoqJ29N+0nFuouubhCAjui6z6TsvGAA9VaJl9r6E5O/r0PE+OF+OsMiToPe5VrWXzj0mzkEMqCQ+4yJPfuux1dIAF+dAFwQnwUYYnvhGkja5/p1AvTjfOgzCoJI2catRJfl9iI64VxBsyima3rIKtky3Tr+3d0IApSsSCIQLNqfdywl50fK+L64qAnuQOsoApHN3gU/Ef2Z5j5tpF+9D7kRXoIO+CXv5+6JPj7mG/AOyAKih5Are4QAAAABJRU5ErkJggg==","감시자 칼로스":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAJrSURBVEhLdZYxaxVBFIUXf0E6eaQQERRF01lZBFIpNu8VD0lhBAubVEoiNkIe6SxsJFhYSArBICgI2ihBfAQsNIVFmmAs8gNCtFDQMOFc841nZ3eLw8zO3nu+uXd39r0qpVSNB72l8aCXqmMT6eePvdDw4oXQ54WJtP/mVoxaf/1uPda1hnSP+PFkL4TX5uaXVLVBMGEsAaWIkTlrDYiDSkAbxNfZeVlRA+KVKJhqlARAY1lJacz1g5mz6dfGq/8QAA4BwPNpA7VVoPnu/PG0evlMAxLmEjvClKoconH53mJj99Kflfm0O5oNCICAyFy7Y9ckav595VKoC0KOdHD/SkggrzRDFCQQrfAqEADFCEKMBODbtVM1uOa1dnHDQWUlADBXnIyRbxafGkSLJGPglQDgWZQAWu6tz+0qD6KMkBu6tIm/t6cyQGsOYZ4rOTontdOOvm5thSgdwNrM+XTQPxcg1ssqvGWdEJkB4BV1iNTW1rIqh+SWzV6/kRM4AwQ7qAQQA4i1+FgKwmEkAVDZKm+Ny1vTWombPx3NpU9PbmaQRCJz3VccOQ+nT4QwBOCbypDp05MhBcnIX2dJaxJxAkklwKslt/bQlUyZmLk8hvHt1ZO11lChXl0dZM0bJx7DshIJY48F0gVonHiCZOjXkq61ztwhXYAMoQpAbuZVlPDHq89y1f6V4DvHZ/752otUQQSi5P5wrvE8EDHeOpkxCgLg993hP4gHcF4kvUnM+eWUgGHk+Rqphnvh4QHaoYI0unn5Z0P3ygq9dYJEBUceuV0dgKU2QNp+lN6P+rVx5+WdmAvkHfg46H04BE7cbvdp1VHAAAAAAElFTkSuQmCC","검은 마법사":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAV3SURBVEhLbZZLc9pWFMe1SAySQBISCIQFlhDmJTBgwkPGNTgP23EexIkfsVPbcdJm2eySTmca12lnuspMv0Bn2lW77LTJJl8oab7Ev3OuEMbTLP5zEFzO75z/ufcCt5ZroJ1bQCProptrYiu3iJoUR0VNY2R3EQ6HJwqFQkwzMzN4NthBzXBQ0W2oEQX71QF+qa3gcL6DYbGPntNC1Sxi1aqB27IauFrqYaXYw7DooaaZiIZC4HkejVgGs2IMB7cOsL+5j9XWKmpODXbagqmbDBYXJFy6dAmjwhV8X+xgO9fEsOBhtdjFYP4K9pxFcPu5BlwjBydpwY5nEJqZwYaaYRBBEHA8OsZGb4OpXW6jVWqhUWhg3szDMiwG4mdCqGqzuKpnUVRTMGMpzGlplPQ53M+64FraLOZiBoqpHIq6hfmojiUlySCPR8e46d2cqFPpYMPzYa5VQSlbRN50UInq6GsmVhMm8rKOfDyDUtJCVtFRkBPgGqqBrJJEMqohHzMwVDO4FjNwfPdokhyf/pxAKJ4eeKjlqqjaLqpWCYXMPMqiCk9OoqtlYClJpKIqsnICi1oaXEaUUdBM2IqOtCCjIqo4vPMlbnobLCEl+/juJUtMEIoBhOKx12VdVTIFvFHL0HgRckhAVo6jnMjAjCjg5kQFVUnHbDiKA8FEJBxmc6jnXKYAoEtxFk+WepPXAeyx18WCVUE7rKHMK+hKBjQ+irKaRlKQwLXkFJ7LBbyPtbETNhDlBTRsF/j3jwkgLSdgSAkYcoK9JkhiCkrrm7YLmefxNlTDz/E6HplVXDMcNMmu9Wgav1s38JvaxzPBhjKGNOxzm9KyzpL7UUdKSjAR9PW+h5azgEW7iobl4jqv45jP4KnqYJR1cdtywYUvX0ZFSuI7c4B11UFSUJhN1MnZfg8pKT6W3wVBqKv0GEKd/LTnMTUtF2VBgRoSsR5JIx4WYdNMaI9/o7XQiRqQeYGdjWDYZMt01UFHBAnAFKkYgjWdKhRehBgKYzmioysnUY8lwdGgpTDPZkEA0qd33zLPdYn8H0OmQPRMBUzr7GEPHWcBPacGVYhgQVQxUNJI8hFwEs9DESJQBIGB3nx9Gx/evhh34VdrjBMz0Bj8OQip7yxA5aOYo+MQ0aCFBHA+IIIYRV5gIsi0HYFl57oICJ4JQttZE0SogogtbR7PDNeH/ColGejT3y/x4a8XWG0s/8/3887OFcyMNkFGSuD1Du20Ko68LlReRIqXsCwb4GjYZNPpLu33Kj7+8xLXmivM/+lkQcLAMkNKTgqhzwwpjrXmAGc7Pfyw3YMkCIjxAnQhCo4AJOqEANQyQYKE0/6zqmW/an8D+EXMGzb6lQ77HkHI8ijPg+b9PF4hCA9RECZXCC3cHo4ueE07LbCOwAwysTOOkmGz7z0YjrDpreH0oX8TkEu6IPudEITOxvs3T9jio/U93B+MMBs3LnQRQMzxWWEHUkqwLqiwp6Nj3B+OWDe+QzxS4hjyRaPPRBBa/NXoiEFItPD/EH2iwYKHjc51PLl3xLQ1vINX+z0M6n12PcUFEdyw3segvsTsouGPljbx9O4hA5zcO8LV5sqFoQczIYsIsOldH0MO8Wh9lwFyugnK+2R0xHJx/mXoq5AwGejhjV3c8tYm3XhuZ3xv+YA5fZYBqOsAQoDtwQinOz3UcxWW73S3zSL3aqeHRdtlt2g+YcLRMwz0atdjkUQgBlB0xCMRBqBkn5OjUw4qts30417P78SHuAxAovco5vQM2yW0rQlCP6cEOXvgX4jU+bSoyHxilkHqVoWJdUKzoKrpwV9kTuwjbymeeOWJXQQ58YroOC5alsv+fJR0C8tOHT2nOra8jZpdnkD+A5KPro+Qyyq6AAAAAElFTkSuQmCC","힐데":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAM8SURBVEhLhZTPS1VREMffPxC0LULKJMGkEsXAnlnYoghMgoqyoiRJAxeSWZaVqVQYGdbKNMvgqS1MKBT7JSLiRihLolxKBFkQRrugTnymvrdz73vSg2HuPXfm+5mZ886JVaxY4q5kLHWz59Nd8cZcN/F82Lz/3tHe5kp2bHcNtTWuv/u2vVcfO+quNTfaGu++sab1Rw8SLpYK0nzujD3jEWdNMMQBYRKS6J7SXWaCEcu7QVKBJASIYIyqWAMsU2cCCSYQ3xeFIE4Qz4jjW5sb3b7dpa6xvi7w5YfKFgUpN+W4lKQxAcQjmLjT4R723jehgUSPeYT4JpC8QCkhalOVMCqeSfT3R37uVX9IPLpPMR/gJwKZm+4zgDrxu9MI8b8+dAR7EAUlQXwBhH2ID2LD8cSpU3y0C1kIQtuqkGCEF2bvBX8CgYjJy8lxU09v2ToQupFotJsQhEDthVovLip0X952BZXbGSoqNIg/JoHeT94N1prPnjYLQWbG/pwLxOgKsZ76GhsPAoxPguXb4ilB/hkCwHoIAoARqCpEJrraXW5enkt03rAONX88BVyoq7VYjU4d6ADbYfQh2mSS1mWvNZEDe8sMwtqbyUGLGWptCiqnEKzhZKW73FDnTvwVFywE8btRFwBisVhgGg0i8y/H7Zmx5aSnheIoCm+T4DBGb1/2QncSwe1t111TYZZbnZEejBHxHwufDRSPx02Q759adlosOWsyMy0+BGGBcSCuWQJ5MvTYkjdVOfft2SkD6B8ECENY30eOF1qOCsKH9kSmkeD5AUEArw50Xnj3v/Mjj4lo/0J3l3+9zE93B7NXxf8z7ZOK3JDdazopL0g+EFA94FKCeKdCTGsfX0+5dy+GXXvVETeRqAzy8SkhJQVZAYiEw/nrTTAKkyE+3nnTAMQe3Lo5lJ90QWasWmkmEF5XDYaI/3fFWNO9hnFz+PlJF6QBuBYKsqwKvP5teKokpu9inXXHs25pnTHi/PykC1IQAqgEz5oAjGxLfp7NG883/NeZkX+ASH7SnhAY7SRt+bJgoxH8OXrJfW+pcKP74/aMqVNiiA91EoUQODZ41TzBiGI8I4q4hGWsCRrNQec3v5UYtUkT69wAAAAASUVORK5CYII="};/*ICONS-END*/   // ← 아이콘 이미지가 여기에 들어갑니다 (icon-packer.html 이 채워 줍니다)
+// 객체 SD: 내부 난이도 이름을 화면에 짧게 표시하기 위한 변환 표입니다.
+const SD={'익스트림':'익스'};            // 화면에 표시할 난이도 이름 (2글자 표기)
+// 함수 sd: 난이도 값을 화면용 짧은 이름으로 변환합니다.
+const sd=d=>SD[d]||d;
+// 함수 icErr: 보스 아이콘의 확장자를 png, webp, jpg 순으로 재탐색합니다.
+function icErr(i){const ex=['png','webp','jpg','jpeg'],k=+i.dataset.i+1;if(k<ex.length){i.dataset.i=k;i.src='icons/'+i.dataset.n+'.'+ex[k]}else i.remove()}   // 아이콘: icons/보스이름.png → webp → jpg 순으로 찾음
+// 함수 buildBosses: 기본 보스 목록과 사용자 추가 보스 목록을 하나의 객체 배열로 구성합니다.
+function buildBosses(){const ov=S.prices||{},ic=S.icons||{};
+  const l=BOSSES.map(([name,alias,mon,diffs,maxParty=6,maxPartyByDifficulty={},challengerOnly=false,seasonal=false])=>({id:'b'+name,name,alias:alias||'',monthly:!!mon,challengerOnly,seasonal,maxParty,maxPartyByDifficulty,icon:ic[name]||'',diffs:diffs.map(([d,price,a])=>({d,price:ov[name+'|'+d]??price,alias:a||''}))}));
+  (S.extra||[]).forEach(b=>l.push(b));
+  (S.xd||[]).forEach(z=>{let b=l.find(y=>y.name==z.boss);if(!b){b={id:'b'+z.boss,name:z.boss,alias:'',monthly:!!z.m,icon:ic[z.boss]||'',diffs:[]};l.push(b)}
+    if(!b.diffs.some(d=>d.d==z.d))b.diffs.push({d:z.d,price:ov[z.boss+'|'+z.d]??z.price,alias:''})});
+  return l}
+// 전역 상태 객체와 드래그/편집 상태를 관리하는 변수입니다.
+let S,dr=null,eC=null,eE=null;
+// 함수 $: HTML id를 이용해 요소를 조회하는 단축 함수입니다.
+const $=id=>document.getElementById(id);
+const week=()=>Math.floor((Date.now()+9*3600e3)/864e5/7);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const bossOf=id=>S.bosses.find(b=>b.id===id), find=id=>S.chars.find(c=>c.id===id);
+const partyLimit=(b,diff)=>Math.max(1,Math.min(6,Number(b.maxPartyByDifficulty&&b.maxPartyByDifficulty[diff]||b.maxParty)||6));
+const partyOptions=(b,diff)=>Array.from({length:partyLimit(b,diff)},(_,i)=>i+1);
+const hue=s=>[...s].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360;
+// 함수 won/pwf/price: 메소 금액을 화면 단위로 변환하거나 캐릭터의 1인 결정석 가격을 계산합니다.
+function won(n){if(n>=1e8){const e=Math.floor(n/1e8),m=Math.round(n%1e8/1e4);return e.toLocaleString()+'억'+(m?' '+m.toLocaleString()+'만':'')}return Math.round(n/1e4).toLocaleString()+'만'}
+function price(e){const b=bossOf(e.boss),d=b&&b.diffs.find(x=>x.d===e.diff);return d?Math.floor(d.price/e.party):0}
+// 함수 isMon/isSeason/ordered/weekly: 월간·시즌보스 구분과 보스 카드 정렬을 담당합니다.
+const isMon=e=>{const b=bossOf(e.boss);return !!(b&&b.monthly)};
+const isSeason=e=>{const b=bossOf(e.boss);return !!(b&&b.seasonal)};
+const ordered=c=>c.bosses.filter(isSeason).concat(c.bosses.filter(e=>!isMon(e)&&!isSeason(e))).concat(c.bosses.filter(isMon));
+const pwf=n=>{const e=Math.floor(n/1e8),m=Math.floor(n%1e8/1e4);return e?e+'억'+(m?' '+m.toLocaleString()+'만':''):m?m.toLocaleString()+'만':n.toLocaleString()};
+const weekly=c=>c.bosses.filter(e=>bossOf(e.boss)&&!bossOf(e.boss).monthly&&!bossOf(e.boss).seasonal);
+// 함수 kstWallNow: 한국 시간 기준의 현재 시각을 UTC 필드로 표현한 Date 객체로 변환합니다.
+const kstWallNow=()=>{const n=new Date(Date.now()+9*3600e3);return new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate(),n.getUTCHours(),n.getUTCMinutes(),n.getUTCSeconds()))};
+// 함수 targetWallDate: 보기 설정의 목표 날짜를 한국 시간의 하루 끝 시각으로 변환합니다.
+function targetWallDate(s){if(!s)return null;const p=s.split('-').map(Number);if(p.length!==3||p.some(x=>!Number.isFinite(x)))return null;return new Date(Date.UTC(p[0],p[1]-1,p[2],23,59,59))}
+// 함수 countThursdayResets: 현재 시각부터 목표 날짜까지 발생할 목요일 0시 초기화 횟수를 계산합니다.
+function countThursdayResets(now,target){let d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0,0));let diff=(4-d.getUTCDay()+7)%7;if(diff===0)diff=7;d=new Date(d.getTime()+diff*864e5);let count=0;while(d<=target){count++;d=new Date(d.getTime()+7*864e5)}return count}
+// 함수 countMonthlyResets: 현재 시각부터 목표 날짜까지 발생할 월 1일 초기화 횟수를 계산합니다.
+function countMonthlyResets(now,target){let y=now.getUTCFullYear(),m=now.getUTCMonth()+1;if(m>11){m=0;y++}let d=new Date(Date.UTC(y,m,1,0,0,0));let count=0;while(d<=target){count++;m++;if(m>11){m=0;y++}d=new Date(Date.UTC(y,m,1,0,0,0))}return count}
+// 함수 ddayMesos: 선택한 날짜까지 초기화될 주간·월간 보스를 포함해 모을 수 있는 메소를 계산합니다.
+function ddayMesos(){if(!V.ddayEnabled)return null;const target=targetWallDate(V.ddayDate);if(!target)return null;const now=kstWallNow();if(target<now)return 0;const weeklyResetCount=countThursdayResets(now,target),monthlyResetCount=countMonthlyResets(now,target);let total=0;
+  S.chars.forEach(c=>c.bosses.forEach(e=>{if(e.incomeExcluded)return;const b=bossOf(e.boss);if(!b||b.seasonal)return;const amount=price(e);if(!amount)return;
+    if(b.monthly)total+=amount*(e.cleared?monthlyResetCount:1+monthlyResetCount);
+    else total+=amount*(e.cleared?weeklyResetCount:1+weeklyResetCount)}));return total}
+// 함수 save/load/norm: 저장소 읽기·쓰기와 이전 버전 데이터 호환 처리를 담당합니다.
+function save(){try{localStorage.setItem('mapleBoss2',JSON.stringify(S))}catch(e){alert('저장 실패: 브라우저 저장소를 쓸 수 없습니다.')}}
+function load(){
+  try{S=JSON.parse(localStorage.getItem('mapleBoss2'))}catch(e){}
+  if(!S||!S.chars){S={chars:[],week:week(),prices:{},extra:[],icons:{}};S.bosses=buildBosses();try{const o=JSON.parse(localStorage.getItem('mapleBoss'));if(o&&o.chars)migrate(o)}catch(e){}}
+  norm();save();
+}
+function norm(){ // 이전 버전 저장 데이터를 새 구조(가격 덮어쓰기 방식)로 변환
+  if(!S.prices){S.prices={};S.icons={};S.extra=[];(S.bosses||[]).forEach(b=>{if(b.icon)S.icons[b.name]=b.icon;const cb=BOSSES.find(x=>x[0]==b.name);if(!cb){S.extra.push(b);return}
+    b.diffs.forEach(d=>{const cd=cb[3].find(x=>x[0]==d.d);if(cd&&cd[1]!==d.price)S.prices[b.name+'|'+d.d]=d.price})})}
+  // 기존 저장 데이터의 보스 항목에는 수입 제외 설정이 없으므로 기본값 false로 초기화합니다.
+  S.chars.forEach(c=>c.bosses.forEach(e=>{if(typeof e.incomeExcluded!=='boolean')e.incomeExcluded=false}));
+  S.chars.forEach(c=>c.bosses.forEach(e=>{if(e.diff=='노멀')e.diff='노말'})); // 게임 표기에 맞춤
+  Object.keys(S.prices).forEach(k=>{if(k.endsWith('|노멀')){S.prices[k.slice(0,-2)+'노말']=S.prices[k];delete S.prices[k]}});
+  S.extra=S.extra||[];S.bosses=buildBosses();
+  S.bosses.forEach(b=>{b.alias=b.alias||'';b.diffs.forEach(d=>{d.alias=d.alias||''})});
+  S.chars.forEach(c=>c.bosses.forEach(e=>{const b=bossOf(e.boss);if(b)e.party=Math.min(partyLimit(b,e.diff),Math.max(1,Number(e.party)||1))}));
+  const mon=bk=>{const b=bossOf(bk);return b&&b.monthly};
+  if(S.week!==week()){S.chars.forEach(c=>c.bosses.forEach(e=>{const b=bossOf(e.boss);if(!mon(e.boss)&&!(b&&b.seasonal))e.cleared=false}));S.week=week()}
+  const mk2=new Date(Date.now()+9*3600e3).toISOString().slice(0,7);
+  if(S.month&&S.month!==mk2)S.chars.forEach(c=>c.bosses.forEach(e=>{if(mon(e.boss))e.cleared=false}));S.month=mk2;
+}
+function migrate(o){o.chars.forEach(c=>{const nc={...c,bosses:[]};(c.bosses||[]).forEach(e=>{const [d,...r]=e.boss.split(' ');const b=S.bosses.find(x=>x.name===r.join(' ').replace(' (월간)',''));
+  if(b&&b.diffs.some(x=>x.d===d))nc.bosses.push({id:uid(),boss:b.id,diff:d,party:e.party||1,cleared:!!e.cleared,memo:e.memo||''})});S.chars.push(nc)})}
+
+// 함수 icon: 보스 아이콘 또는 보스 이름 첫 글자 기반의 아이콘 요소를 생성합니다.
+function icon(b,cls,tag='span',extra=''){const im=!b.icon&&ICONS[b.name];
+  const st=b.icon?`background-image:url(${b.icon})`:im?'background:#3a404c':`background:hsl(${hue(b.name)} 50% 42%)`;
+  const inner=b.icon?'':im?'<img draggable="false" src="'+im+'">':esc(b.name[0])+'<img draggable="false" data-n="'+encodeURIComponent(b.name)+'" data-i="0" src="icons/'+encodeURIComponent(b.name)+'.png" onerror="icErr(this)">';
+  return `<${tag} class="ic ${cls}" style="${st}">${inner}${extra}</${tag}>`}
+// 함수 render: 캐릭터 열과 보스 카드 전체를 다시 렌더링하며 주간 수입 합계를 갱신합니다.
+function render(){
+  $('tip').style.display='none';
+  // incomeExcluded가 false인 보스만 전체 예상 수입과 획득 수입에 포함합니다.
+  let g=0,t=0;S.chars.forEach(c=>weekly(c).forEach(e=>{if(e.incomeExcluded)return;t+=price(e);if(e.cleared)g+=price(e)}));
+  // D-DAY가 켜졌으면 기존 남은 메소 항목의 문구를 목표 날짜 문구로 바꿉니다.
+  const dday=ddayMesos();
+  const remainingText=V.ddayEnabled&&dday!==null
+    ?`${esc(V.ddayDate)} 까지 남은`
+    :'남은';
+  const remainingValue=V.ddayEnabled&&dday!==null?dday:(t-g);
+  $('tot').innerHTML=`<span>획득 <b class="g">${won(g)}</b></span><span>예상 <b>${won(t)}</b></span><span>${remainingText} <b style="color:var(--ac)">${won(remainingValue)}</b></span>`;
+  if(!S.chars.length){const hasKey=!!localStorage.getItem('mapleApiKey');
+    $('main').innerHTML=`<div class="empty"><div class="onb"><h2>시작하기</h2>${hasKey?`<p>API Key가 등록되어 있습니다. 계정의 캐릭터를 불러와 선택하세요.</p><button class="pri" onclick="openImp()">계정 캐릭터 가져오기</button>`:
+    `<ol><li>넥슨 ID로 <a href="https://openapi.nexon.com" target="_blank" rel="noopener">openapi.nexon.com</a>에 로그인하고, 애플리케이션을 등록해 <b>API Key</b>를 받으세요.</li><li>아래 버튼으로 키를 붙여넣고 저장하면 <b>내 계정의 캐릭터 목록</b>이 바로 열립니다.</li><li>등록할 캐릭터를 고르면 이미지·레벨·직업이 채워집니다.</li></ol><button class="pri" onclick="openApi()">API Key 등록하고 시작</button>`}</div></div>`;return}
+  $('main').innerHTML=S.chars.map(c=>{
+    const w=weekly(c),d=w.filter(e=>e.cleared&&!e.incomeExcluded),gt=d.reduce((a,e)=>a+price(e),0);
+    const tt=w.filter(e=>!e.incomeExcluded).reduce((a,e)=>a+price(e),0);
+    const av=c.img?`<div class="pic ${c.img.startsWith('http')?'':'up'}"><img draggable="false" src="${c.img}"></div>`:`<div class="pic" style="background:hsl(${hue(c.name)} 45% 40%)">${esc(c.name[0]||'?')}</div>`;
+    return `<section class="col" ondragover="colOver(event,this)" ondragleave="this.classList.remove('ov-l','ov-r')" ondrop="colDrop(event,'${c.id}')">
+    <div class="hd" draggable="true" ondragstart="ds(event,'c','${c.id}')" ondragend="dend()">${av}
+      <div class="who"><b>${esc(c.name)}</b><small>Lv.${esc(c.level)} ${esc(c.job)}</small></div>
+      ${c.power?`<div class="pw"><small>전투력</small><b>${pwf(c.power)}</b></div>`:''}
+      <div class="cn ${w.length&&d.length==w.length?'full':''}">${d.length}/${w.length}</div>
+      <button class="x" onclick="delChar('${c.id}')" title="삭제">✕</button></div>
+    <div class="bar"><i style="width:${w.length?d.length/w.length*100:0}%"></i></div>
+    ${ordered(c).map((e,ix,arr)=>{const b=bossOf(e.boss);if(!b)return'';
+      // 시즌보스는 최상단 고정이므로 위 점선을 표시하지 않고, 월간 구간 앞에만 구분선을 유지합니다.
+      const sep=b.monthly&&!(ix>0&&isMon(arr[ix-1]))?'<div class="msep"></div>':'';
+      return sep+`<div class="card ${e.cleared?'d':''}" draggable="true" ondragstart="ds(event,'e','${c.id}','${e.id}')" ondragend="dend()" ondragover="cardOver(event,this)" ondragleave="this.classList.remove('b','a')" ondrop="cardDrop(event,'${c.id}','${e.id}')" onclick="tg('${c.id}','${e.id}')">
+      <div class="line">${icon(b,e.cleared?'':'gr')}
+      <span class="dtag ${dc(e.diff)}" onclick="openPop(event,'${c.id}','${e.id}')">${esc(sd(e.diff))}</span>
+      <span class="bn">${esc(b.name)}</span>${b.monthly?'<span class="ptag">월간</span>':b.seasonal?'<span class="ptag">시즌보스</span>':''}
+      <span class="ptag" onclick="openPop(event,'${c.id}','${e.id}')">${e.party}인</span><span class="sp"></span>
+      ${S.chars.length>=7&&!b.monthly&&!b.seasonal?`<button class="income-ban ${e.incomeExcluded?'on':''}" title="${e.incomeExcluded?'수입 제외 해제':'이 보스의 결정석 수입 제외'}" aria-label="${e.incomeExcluded?'수입 제외 해제':'이 보스의 결정석 수입 제외'}" aria-pressed="${e.incomeExcluded?'true':'false'}" onclick="event.stopPropagation();toggleBossIncome('${c.id}','${e.id}',${e.incomeExcluded?'false':'true'})">🚫</button>`:''}
+      <span class="mm ${e.memo?'on':''}" onclick="event.stopPropagation();openE('${c.id}','${e.id}')" data-tip="${esc(e.memo)}">📝</span>
+      <span class="pr">${price(e)?won(price(e)):'—'}</span></div>
+      </div>`}).join('')}
+    <div class="inc">획득 <b>${won(gt)}</b> / 예상 ${won(tt)}</div>
+    <div class="addp"><input type="text" id="q${c.id}" placeholder="+ 보스 추가" autocomplete="off" oninput="srch('${c.id}')" onfocus="fcs('${c.id}')" onclick="srch('${c.id}')" onkeydown="acKey(event,'${c.id}')"><div class="ac" id="r${c.id}" style="display:none"></div></div></section>`}).join('');
+}
+function tg(cid,eid){const e=find(cid).bosses.find(x=>x.id===eid);e.cleared=!e.cleared;save();render()}
+// 함수 toggleBossIncome: 캐릭터의 특정 보스 항목만 수입 합산에서 제외하거나 다시 포함합니다.
+function toggleBossIncome(cid,eid,checked){const c=find(cid);if(!c)return;const e=c.bosses.find(x=>x.id===eid);if(!e)return;e.incomeExcluded=checked;save();render()}
+function delChar(id){if(confirm('이 캐릭터를 삭제할까요?')){S.chars=S.chars.filter(c=>c.id!==id);save();render()}}
+
+/* 보스 검색: 입력한 내용에 맞는 항목만 아래에 표시 (하드 스우 / 하스우 / 스우 / 세렌) */
+// 객체 ac와 난이도 변환 함수들: 보스 검색 후보와 난이도 태그를 관리합니다.
+let ac={};
+const dc=d=>/이지/.test(d)?'ez':/노[멀말]/.test(d)?'nm':/하드/.test(d)?'hd':/카오/.test(d)?'ch':/익스/.test(d)?'ex':'';
+const al=s=>(s||'').split(/[,，/]+/).map(x=>x.replace(/\s+/g,'').toLowerCase()).filter(Boolean);
+function cands(q){q=q.replace(/\s+/g,'').toLowerCase();if(!q)return[];const out=[];
+  S.bosses.forEach(b=>{const bk=[b.name.replace(/\s+/g,'').toLowerCase(),...al(b.alias)];
+    b.diffs.forEach(d=>{const dn=d.d.replace(/\s+/g,'').toLowerCase(),dk=[dn,dn[0],sd(dn).toLowerCase(),...(dn=='노말'?['노멀']:[]),...al(d.alias)];let sc=-1;
+      if(dk.some(x=>bk.some(y=>(x+y).startsWith(q)||(y+x).startsWith(q))))sc=3;
+      else if(bk.some(y=>y.startsWith(q)))sc=2;else if(bk.some(y=>y.includes(q)))sc=1;
+      if(sc>=0)out.push({b,d,sc})})});
+  return out.sort((x,y)=>y.sc-x.sc).slice(0,8)}
+// 선택창 상태와 드래그 드롭 상태를 관리하는 변수입니다.
+let skipF=false;const ck={};
+function fcs(cid){if(skipF){skipF=false;return}srch(cid)}
+function srch(cid){const v=$('q'+cid).value.trim();if(!v){ac[cid]=null;drawCk(cid);return}ac[cid]={list:cands(v),idx:0};drawAc(cid)}
+function drawCk(cid){const r=$('r'+cid),c=find(cid),m=ck[cid]||(ck[cid]=new Map()),old=r.querySelector('.ckl'),st=old?old.scrollTop:0;r.style.display='block';
+  r.innerHTML=`<div class="ckl">${S.bosses.filter(b=>!b.challengerOnly||isChallengerWorld(c)).map(b=>{const have=c.bosses.find(e=>e.boss==b.id);
+    return `<div class="ckr ${have?'have':''}">${icon(b,'')}<span class="bn">${esc(b.name)}${b.monthly?' <small>월간</small>':b.seasonal?' <small>시즌보스</small>':''}</span><span class="sp" style="flex:1"></span>${b.diffs.map((d,i)=>{const on=have?have.diff==d.d:m.get(b.id)===i;
+      return `<button class="dch ${on?'on':''} ${dc(d.d)}" ${have?'disabled':''} onclick="tgCk('${cid}','${b.id}',${i})">${esc(sd(d.d))}</button>`}).join('')}</div>`}).join('')}</div>
+    <div class="ckf"><span>${m.size}개 선택</span><span style="flex:1"></span><button onclick="clsAc('${cid}')">닫기</button><button class="pri" onclick="addCk('${cid}')" ${m.size?'':'disabled'}>선택한 보스 추가</button></div>`;
+  r.querySelector('.ckl').scrollTop=st}
+function tgCk(cid,bid,i){const m=ck[cid];m.get(bid)===i?m.delete(bid):m.set(bid,i);drawCk(cid)}
+function clsAc(cid){$('r'+cid).style.display='none';if(pendR){pendR=false;setTimeout(render,400)}}
+function addCk(cid){const c=find(cid),m=ck[cid];m.forEach((i,bid)=>{const b=bossOf(bid);if(b&&(!b.challengerOnly||isChallengerWorld(c))&&!c.bosses.some(e=>e.boss==bid))c.bosses.push({id:uid(),boss:bid,diff:b.diffs[i].d,party:1,cleared:false,memo:''})});ck[cid]=new Map();save();render()}
+function drawAc(cid){const r=$('r'+cid),a=ac[cid],c=find(cid),visible=a.list.map((x,k)=>({x,k})).filter(({x})=>!x.b.challengerOnly||isChallengerWorld(c));r.style.display='block';
+  r.innerHTML=visible.length?visible.map(({x,k})=>`<div class="${k==a.idx?'sel':''}" onmousedown="event.preventDefault();addE('${cid}',${k})">${icon(x.b,'')}<span class="dtag ${dc(x.d.d)}">${esc(sd(x.d.d))}</span><span class="bn">${esc(x.b.name)}</span><span class="sp" style="flex:1"></span><span class="pr">${won(x.d.price)}</span></div>`).join(''):'<div class="none">일치하는 보스가 없습니다</div>'}
+function acKey(ev,cid){const a=ac[cid];if(ev.key=='Escape'){$('r'+cid).style.display='none';return}if(!a||!a.list.length)return;
+  if(ev.key=='ArrowDown'){ev.preventDefault();a.idx=(a.idx+1)%a.list.length;drawAc(cid)}
+  else if(ev.key=='ArrowUp'){ev.preventDefault();a.idx=(a.idx+a.list.length-1)%a.list.length;drawAc(cid)}
+  else if(ev.key=='Enter'){ev.preventDefault();addE(cid,a.idx)}}
+function addE(cid,k){const x=ac[cid].list[k],c=find(cid);if(x.b.challengerOnly&&!isChallengerWorld(c)){ac[cid]=null;return}ac[cid]=null;c.bosses.push({id:uid(),boss:x.b.id,diff:x.d.d,party:1,cleared:false,memo:''});save();render();skipF=true;$('q'+cid).focus()}
+
+/* 난이도·인원 변경 팝업 (난이도나 인원 글자를 클릭) */
+// 객체 pp: 난이도·인원 변경 팝업의 현재 캐릭터와 보스 위치를 저장합니다.
+let pp=null;
+function openPop(ev,cid,eid){ev.stopPropagation();const r=ev.currentTarget.getBoundingClientRect();pp={cid,eid,x:Math.min(r.left,innerWidth-275),y:r.bottom+4};drawPop()}
+function drawPop(){const p=$('pop');if(!pp){p.style.display='none';return}
+  const c=find(pp.cid),e=c&&c.bosses.find(x=>x.id==pp.eid),b=e&&bossOf(e.boss);if(!b){pp=null;p.style.display='none';return}
+  p.style.display='block';p.style.left=pp.x+'px';p.style.top=pp.y+'px';
+  p.innerHTML=`<div class="pl">난이도</div><div class="rw">${b.diffs.map((d,i)=>`<button class="${d.d==e.diff?'on':''} ${dc(d.d)}" onclick="setE('diff',${i})">${esc(sd(d.d))}</button>`).join('')}</div>
+  <div class="pl">파티 인원 (가격이 인원수로 나뉩니다)</div><div class="rw">${partyOptions(b,e.diff).map(n=>`<button class="${n==e.party?'on':''}" onclick="setE('party',${n})">${n}인</button>`).join('')}</div>`}
+function setE(k,v){const e=find(pp.cid).bosses.find(x=>x.id==pp.eid),b=bossOf(e.boss);if(k=='diff'){e.diff=b.diffs[v].d;e.party=Math.min(e.party,partyLimit(b,e.diff))}else e.party=v;save();render();drawPop()}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&pp){pp=null;drawPop()}});
+
+/* 보스 항목 편집(난이도·인원·메모) */
+function openE(cid,eid){eC=cid;eE=eid;const e=find(cid).bosses.find(x=>x.id===eid),b=bossOf(e.boss);
+  eTitle.textContent=b.name;eDiff.innerHTML=b.diffs.map(d=>`<option ${d.d==e.diff?'selected':''}>${esc(d.d)}</option>`).join('');
+  eParty.innerHTML=partyOptions(b,e.diff).map(n=>`<option value="${n}" ${n==e.party?'selected':''}>${n}인</option>`).join('');eDiff.onchange=updatePartyChoices;eMemo.value=e.memo;dEnt.showModal()}
+function updatePartyChoices(){const e=find(eC).bosses.find(x=>x.id===eE),b=bossOf(e.boss),party=Math.min(+eParty.value||1,partyLimit(b,eDiff.value));
+  eParty.innerHTML=partyOptions(b,eDiff.value).map(n=>`<option value="${n}" ${n==party?'selected':''}>${n}인</option>`).join('')}
+function saveE(){const e=find(eC).bosses.find(x=>x.id===eE),b=bossOf(e.boss);e.diff=eDiff.value;e.party=Math.min(+eParty.value||1,partyLimit(b,e.diff));e.memo=eMemo.value.trim();save();dEnt.close();render()}
+function delE(){const c=find(eC);c.bosses=c.bosses.filter(x=>x.id!==eE);save();dEnt.close();render()}
+
+/* 드래그 앤 드롭: 캐릭터 열 순서 / 보스 순서(다른 캐릭터로 이동 포함) */
+// 객체 dp와 드래그 타이머: 드래그 위치와 자동 스크롤 상태를 관리합니다.
+let dp={x:0,y:0},dTimer=null;
+document.addEventListener('dragover',e=>{dp.x=e.clientX;dp.y=e.clientY});
+function autoScroll(){clearInterval(dTimer);dTimer=setInterval(()=>{if(!dr){clearInterval(dTimer);return}   // 가장자리에 가까울수록 빠르게
+  const m=$('scroller'),r=m.getBoundingClientRect(),Z=110,sp=d=>Math.ceil(Math.pow(Math.min(1,Math.max(0,Z-d)/Z),1.5)*28);
+  const l=dp.x-r.left,rt=r.right-dp.x,t=dp.y-r.top,b=r.bottom-dp.y;
+  if(l<Z)m.scrollLeft-=sp(l);else if(rt<Z)m.scrollLeft+=sp(rt);
+  if(t<Z)m.scrollTop-=sp(t);else if(b<Z)m.scrollTop+=sp(b)},16)}
+function ds(ev,t,cid,eid){dr={t,cid,eid};dp.x=ev.clientX;dp.y=ev.clientY;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain','x');ev.stopPropagation();autoScroll()}
+function dend(){dr=null;render()}
+function cardOver(ev,el){if(!dr||dr.t!='e')return;ev.preventDefault();ev.stopPropagation();const r=el.getBoundingClientRect(),up=ev.clientY<r.top+r.height/2;el.classList.toggle('b',up);el.classList.toggle('a',!up)}
+function cardDrop(ev,cid,eid){if(!dr||dr.t!='e')return;ev.preventDefault();ev.stopPropagation();const r=ev.currentTarget.getBoundingClientRect();moveE(cid,eid,ev.clientY<r.top+r.height/2)}
+function moveE(tc,te,before){const s=dr;dr=null;if(s.eid==te)return render();const sc=find(s.cid),i=sc.bosses.findIndex(x=>x.id==s.eid),[it]=sc.bosses.splice(i,1),t=find(tc);
+  if(te==null)t.bosses.push(it);else{const j=t.bosses.findIndex(x=>x.id==te);t.bosses.splice(before?j:j+1,0,it)}save();render()}
+function colOver(ev,el){if(!dr)return;ev.preventDefault();if(dr.t=='c'){const r=el.getBoundingClientRect(),l=ev.clientX<r.left+r.width/2;el.classList.toggle('ov-l',l);el.classList.toggle('ov-r',!l)}}
+function colDrop(ev,cid){if(!dr)return;ev.preventDefault();
+  if(dr.t=='e')return moveE(cid,null);
+  const r=ev.currentTarget.getBoundingClientRect(),left=ev.clientX<r.left+r.width/2,s=dr.cid;dr=null;if(s==cid)return render();
+  const i=S.chars.findIndex(c=>c.id==s),[c]=S.chars.splice(i,1),j=S.chars.findIndex(x=>x.id==cid);S.chars.splice(left?j:j+1,0,c);save();render()}
+
+/* 보스·가격 목록 */
+function openDB(){renderDB();dDB.showModal()}
+function renderDB(){dbList.innerHTML=S.bosses.map((b,i)=>`<div class="dbb"><b>${esc(b.name)}${b.monthly?' <span style="color:var(--sub);font-weight:400">(월간)</span>':b.seasonal?' <span style="color:var(--sub);font-weight:400">(시즌보스)</span>':''}</b>
+  ${b.diffs.map((d,j)=>`<div class="row" style="margin-top:5px"><span class="dtag ${dc(d.d)}">${esc(sd(d.d))}</span>
+  <input type="number" value="${d.price}" style="flex:1" onchange="setPrice(${i},${j},this.value)"><span style="color:var(--sub);width:90px;text-align:right">${d.price?won(d.price):'가격 입력 필요'}</span></div>`).join('')}</div>`).join('')}
+function setPrice(i,j,v){const b=S.bosses[i],d=b.diffs[j];d.price=+v||0;S.prices=S.prices||{};S.prices[b.name+'|'+d.d]=d.price;save();renderDB();render()}
+
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='maple-boss-backup.json';a.click()}
+function importData(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.chars||!d.bosses)throw 0;S=d;norm();save();render()}catch(x){alert('올바른 백업 파일이 아닙니다')}};r.readAsText(f)}
+
+/* ===== 넥슨 오픈 API ===== */
+// 상수 API: 넥슨 메이플스토리 Open API의 기본 주소입니다.
+const API='https://open.api.nexon.com/maplestory/v1';
+// 동기화 상태와 캐릭터 가져오기 목록을 관리하는 전역 변수입니다.
+let syncing=false,wantAdd=false,lastSync=0,syncLog=[],impL=[];
+// 객체 ERR: 넥슨 API 오류 코드에 사용자용 한국어 안내를 매핑합니다.
+const ERR={OPENAPI00001:'넥슨 서버 오류',OPENAPI00002:'권한 없음 (본인 계정 캐릭터만 조회 가능)',OPENAPI00003:'유효하지 않은 캐릭터',OPENAPI00004:'요청 값 오류',OPENAPI00005:'API Key가 올바르지 않음',OPENAPI00006:'잘못된 API 주소',OPENAPI00007:'API 호출량 초과 (잠시 후 자동 재시도됩니다)',OPENAPI00009:'데이터 준비 중',OPENAPI00010:'넥슨 점검 중'};
+let lastCall=0,chain=Promise.resolve();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function api(path){const p=chain.then(()=>apiRaw(path));chain=p.catch(()=>{});return p}   // 한 번에 하나씩, 간격을 두고 호출
+async function apiRaw(path){const key=localStorage.getItem('mapleApiKey');if(!key)throw new Error('API Key를 먼저 등록하세요 (API 설정)');
+  for(let t=0;;t++){const w=lastCall+400-Date.now();if(w>0)await sleep(w);lastCall=Date.now();
+    let r;try{r=await fetch(API+path,{headers:{'x-nxopen-api-key':key}})}catch(e){throw new Error('접속 실패: 네트워크 또는 브라우저가 요청을 막았습니다')}
+    const j=await r.json().catch(()=>({}));if(r.ok)return j;
+    const nm=j.error?j.error.name:'';
+    if(nm=='OPENAPI00007'&&t<2){await sleep(2500*(t+1));continue}
+    throw new Error(nm?nm+' '+(ERR[nm]||j.error.message):'HTTP '+r.status)}}
+function openApi(){apiKey.value=localStorage.getItem('mapleApiKey')||'';apiMsg.textContent='';dApi.showModal()}
+function addChars(){if(localStorage.getItem('mapleApiKey'))openImp();else{wantAdd=true;openApi()}}
+function saveApi(){const k=apiKey.value.trim();localStorage.setItem('mapleApiKey',k);dApi.close();if(k&&(wantAdd||!S.chars.length)){wantAdd=false;openImp()}else syncAll(true)}
+async function testApi(){apiMsg.style.color='var(--sub)';apiMsg.textContent='확인 중…';localStorage.setItem('mapleApiKey',apiKey.value.trim());
+  try{const j=await api('/character/list');const n=(j.account_list||[]).flatMap(a=>a.character_list||[]).length;apiMsg.style.color='var(--ok)';apiMsg.textContent='연결 성공 · 계정 캐릭터 '+n+'개'}
+  catch(e){apiMsg.style.color='var(--bad)';apiMsg.textContent=e.message}}
+let impSel=new Set();
+async function openImp(){impList.innerHTML='불러오는 중…';impMsg.textContent='';impQ.value='';impSel=new Set();dImp.showModal();
+  try{const j=await api('/character/list');impL=(j.account_list||[]).flatMap(a=>a.character_list||[]).sort((a,b)=>(b.character_level||0)-(a.character_level||0));drawImp()}
+  catch(e){impList.innerHTML='<span style="color:var(--bad)">'+esc(e.message)+'</span>'}}
+function drawImp(){const q=impQ.value.trim().toLowerCase();
+  impList.innerHTML=impL.filter(c=>!q||String(c.character_name).toLowerCase().includes(q)).map(c=>{const has=S.chars.some(x=>x.ocid==c.ocid||x.name==c.character_name);
+    return `<label class="row" style="padding:3px 0"><input type="checkbox" ${has?'disabled':''} ${impSel.has(c.ocid)?'checked':''} onchange="togImp('${c.ocid}',this.checked)"> <span style="width:44px;text-align:right;color:var(--ok)">${c.character_level}</span> <b>${esc(c.character_name)}</b> <span style="color:var(--sub)">${esc(c.world_name)} · ${esc(c.character_class)}${has?' (추가됨)':''}</span></label>`}).join('')||'일치하는 캐릭터가 없습니다'}
+function togImp(o,v){v?impSel.add(o):impSel.delete(o);impMsg.style.color='var(--sub)';impMsg.textContent=impSel.size+'개 선택'}
+async function doImp(){const ch=impL.filter(c=>impSel.has(c.ocid));if(!ch.length)return;const nw=[];
+  try{for(const c of ch){impMsg.textContent=c.character_name+' 불러오는 중…';const b=await api('/character/basic?ocid='+c.ocid);
+    const o={id:uid(),name:b.character_name||c.character_name,level:b.character_level,job:b.character_class,img:b.character_image||'',ocid:c.ocid,worldName:c.world_name||b.world_name||'',basicAt:Date.now(),bosses:[]};S.chars.push(o);nw.push(o)}
+    save();render();dImp.close();if(impPull.checked)syncAll(false,true,nw)}catch(e){save();render();impMsg.style.color='var(--bad)';impMsg.textContent=e.message}}
+
+/* 게임 스케줄러(boss_contents)와 우리 보스를 이름·난이도·주기로 맞춥니다 */
+// 객체 DM: 스케줄러의 영어 난이도 값을 앱의 한국어 난이도로 변환합니다.
+const DM={easy:'이지',normal:'노말',hard:'하드',chaos:'카오스',extreme:'익스트림'};
+const nn=s=>String(s||'').replace(/\(.*?\)|\s+/g,'').replace(/이지|노멀|노말|하드|카오스|익스트림|익스/g,'').toLowerCase();
+function matchItem(x,b,diff){if(DM[x.difficulty]!==diff)return false;const cy=String(x.cycle||'');
+  if(cy&&(b.monthly?!/month/i.test(cy):/month|daily/i.test(cy)))return false;
+  const n=nn(x.content_name);return !!n&&[nn(b.name),...al(b.alias)].some(k=>k&&(k==n||n.includes(k)||k.includes(n)))}
+const isT=v=>String(v)==='true';
+const isChallengerWorld=c=>/챌린저/.test(String(c.worldName||c.world_name||''));
+function mapItem(x){const d=DM[x.difficulty];if(!d)return null;const b=S.bosses.find(b=>b.diffs.some(y=>y.d==d)&&matchItem(x,b,d));return b?{b,d}:null}
+function nameMatch(x,b){const n=nn(x.content_name);return !!n&&[nn(b.name),...al(b.alias)].some(k=>k&&(k==n||n.includes(k)||k.includes(n)))}
+function autoAdd(x,L){const dn=DM[x.difficulty],nm=String(x.content_name||'').trim();if(!dn||!nm)return false;
+  const eb=S.bosses.find(b=>nameMatch(x,b)),bn=eb?eb.name:nm;S.xd=S.xd||[];
+  if(S.xd.some(z=>z.boss==bn&&z.d==dn))return false;
+  S.xd.push({boss:bn,d:dn,price:0,m:/month/i.test(x.cycle||'')?1:0});S.bosses=buildBosses();L.nb.push(bn+' '+sd(dn));return true}
+let pendR=false;
+async function syncAll(force,pull,only){   // pull=true: 스케줄러에 등록된 보스를 목록에 추가/난이도 맞춤
+  if(!localStorage.getItem('mapleApiKey'))return;
+  if(syncing){if(!force&&!pull)return;while(syncing)await sleep(300)}
+  const list=(only||S.chars).filter(c=>c.ocid);if(!list.length)return;
+  syncing=true;lastSync=Date.now();const st=$('syncSt');st.className='sync';st.textContent='스케줄러 동기화 중…';syncLog=[];let newly=0,added=0,err='';
+  for(const c of list){try{
+    if(force||!c.basicAt||Date.now()-c.basicAt>6*3600e3){const b=await api('/character/basic?ocid='+c.ocid);
+      c.name=b.character_name||c.name;c.level=b.character_level??c.level;c.job=b.character_class||c.job;if(b.character_image)c.img=b.character_image;if(b.world_name)c.worldName=b.world_name;c.basicAt=Date.now()}
+    if(force||!c.powerAt||Date.now()-c.powerAt>6*3600e3){try{const sj=await api('/character/stat?ocid='+c.ocid),f=(sj.final_stat||[]).find(x=>x.stat_name==='전투력');
+      if(f)c.power=Number(String(f.stat_value).replace(/,/g,''));c.powerAt=Date.now()}catch(e){if(/00007|00005|00010|접속 실패/.test(e.message))throw e}}
+    const items=((await api('/scheduler/character-state?ocid='+c.ocid)).boss_contents||[]).filter(x=>isT(x.registration_flag)&&!/daily/i.test(x.cycle||''));
+    const L={n:c.name,add:[],chg:[],hit:[],ok:[],miss:[],un:[],nw:[],nb:[]},seen=new Set();
+    items.forEach(x=>{let m=mapItem(x);if(m&&m.b.challengerOnly&&!isChallengerWorld(c))m=null;if(!m&&pull&&autoAdd(x,L))m=mapItem(x);if(m&&m.b.challengerOnly&&!isChallengerWorld(c))m=null;if(!m){L.un.push(x.content_name+' '+(DM[x.difficulty]||x.difficulty));return}
+      const nm=m.b.name+' '+sd(m.d);seen.add(m.b.id);let e=c.bosses.find(y=>y.boss==m.b.id);
+      if(!e){if(!pull){L.nw.push(nm);return}e={id:uid(),boss:m.b.id,diff:m.d,party:1,cleared:false,memo:''};c.bosses.push(e);L.add.push(nm);added++}
+      else if(e.diff!==m.d){if(!pull){L.chg.push(nm+' (목록: '+sd(e.diff)+')');return}e.diff=m.d;L.chg.push(nm+' 로 변경')}
+      if(isT(x.complete_flag)&&!e.cleared){e.cleared=true;newly++;L.hit.push(nm)}else L.ok.push(nm)});
+    c.bosses.forEach(e=>{if(!seen.has(e.boss)&&bossOf(e.boss))L.miss.push(bossOf(e.boss).name+' '+sd(e.diff))});
+    syncLog.push(L)}catch(e){err=err||c.name+' - '+e.message;if(/00007|00005|00010|접속 실패/.test(e.message))break}}
+  syncing=false;save();if(document.querySelector('.ac[style*="block"]'))pendR=true;else render();
+  const t=new Date().toTimeString().slice(0,5);
+  $('syncSt').className='sync'+(err?' err':'');$('syncSt').textContent=err?'동기화 실패: '+err:`스케줄러 동기화 ${t} · 새 클리어 ${newly}건${added?' · 보스 '+added+'개 추가':''}`}
+function openSyncLog(){const j=a=>esc(a.join(', ')||'없음');
+  logBox.innerHTML=syncLog.length?syncLog.map(L=>`<b>${esc(L.n)}</b>\n  목록에 추가: ${j(L.add)}\n  난이도 변경/차이: ${j(L.chg)}\n  새로 클리어 반영: ${j(L.hit)}\n  스케줄러에만 있음(자동 갱신 중엔 추가 안 함): ${j(L.nw)}\n  목록에만 있음(수동 관리): ${j(L.miss)}\n  새로 만든 보스·난이도(보스 가격에서 가격 입력): ${j(L.nb)}\n  앱 보스 목록에 없는 등록 보스: ${j(L.un)}`).join('\n\n'):'아직 동기화 결과가 없습니다.';dLog.showModal()}
+
+/* 보기 설정 (이미지 크기·확대·위치) — 이 브라우저에 저장 */
+// 객체 V: 캐릭터 이미지 크기, 확대, 위치 및 선명도 보기 설정을 보관합니다.
+let V={size:88,zoom:5,y:50,crisp:1,ddayEnabled:false,ddayDate:''};try{Object.assign(V,JSON.parse(localStorage.getItem('mapleView')||'{}'))}catch(e){}
+function applyView(){const r=document.documentElement.style;r.setProperty('--picsz',V.size+'px');r.setProperty('--imgzoom',V.zoom);r.setProperty('--imgy',V.y+'%');r.setProperty('--crisp',V.crisp?'pixelated':'auto')}
+// 함수 openView/setView/resetView: 보기 설정과 D-DAY 설정을 다이얼로그와 저장소에 동기화합니다.
+function openView(){vSize.value=V.size;vZoom.value=V.zoom;vY.value=V.y;vCrisp.checked=!!V.crisp;vDday.checked=!!V.ddayEnabled;vDdayDate.value=V.ddayDate||kstWallNow().toISOString().slice(0,10);if(!dView.open)dView.show()}
+function setView(){V={size:+vSize.value,zoom:+vZoom.value,y:+vY.value,crisp:vCrisp.checked?1:0,ddayEnabled:vDday.checked,ddayDate:vDdayDate.value};try{localStorage.setItem('mapleView',JSON.stringify(V))}catch(e){}applyView();render()}
+function resetView(){try{localStorage.removeItem('mapleView')}catch(e){}V={size:88,zoom:5,y:50,crisp:1,ddayEnabled:false,ddayDate:kstWallNow().toISOString().slice(0,10)};applyView();openView();render()}
+applyView();
+
+/* 메모 말풍선 */
+const tip=$('tip');
+const place=e=>{tip.style.left=Math.max(4,Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=(e.clientY+14)+'px'};
+document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-tip]');if(t&&t.dataset.tip){tip.textContent=t.dataset.tip;tip.style.display='block';place(e)}else tip.style.display='none'});
+document.addEventListener('mousemove',e=>{if(tip.style.display=='block')place(e)});
+
+let swallow=false;
+function flushR(){if(pendR){pendR=false;setTimeout(render,400)}}
+document.addEventListener('mousedown',e=>{const t=e.target,cl=[];
+  if(pp&&!$('pop').contains(t))cl.push(()=>{pp=null;drawPop()});
+  document.querySelectorAll('.ac').forEach(a=>{if(a.style.display==='block'&&!a.parentElement.contains(t))cl.push(()=>{a.style.display='none'})});
+  if(dView.open&&!dView.contains(t))cl.push(()=>dView.close());
+  if(cl.length){cl.forEach(f=>f());swallow=true;e.preventDefault();e.stopPropagation();flushR()}},true);   // 닫기만 하고 클릭은 무시
+document.addEventListener('mouseup',()=>{if(swallow)setTimeout(()=>{swallow=false},0)},true);
+document.addEventListener('click',e=>{if(swallow){swallow=false;e.preventDefault();e.stopPropagation()}},true);
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(d===dView||e.target!==d)return;const r=d.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}));   // 창 바깥(어두운 배경) 클릭 → 닫기
+load();render();
+// 자동 동기화: 열 때 / 탭으로 돌아올 때 / 10분마다 (최소 5분 간격)
+setTimeout(()=>syncAll(),600);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastSync>5*60e3)syncAll()});
+setInterval(()=>{if(!document.hidden&&Date.now()-lastSync>9*60e3)syncAll()},60e3);
+</script></body></html>
