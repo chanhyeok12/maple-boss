@@ -124,6 +124,9 @@ main{min-height:calc(100vh - 70px);padding-bottom:340px}
 .ckr{display:flex;align-items:center;gap:7px;padding:4px 9px}.ckr:hover{background:var(--card)}.ckr.have{opacity:.45}
 .dch{min-width:44px}.dch.on{background:var(--ac);border-color:var(--ac);color:#1f1d1a;font-weight:700}.dch:disabled{cursor:default}
 .ckf button:disabled{opacity:.4;cursor:default}
+.ckf button{flex:none;padding:3px 6px;font-size:11px;white-space:nowrap}
+.ckf>span:first-child{flex:none}
+.ckmsg{flex:0 1 74px;min-width:0;max-width:74px;overflow:hidden;color:var(--sub);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
 main{padding-bottom:480px}
 
 .msep{margin:8px 2px 5px;padding-top:6px;border-top:1px dashed var(--line);color:var(--sub);font-size:12px}
@@ -157,7 +160,7 @@ main{flex:none;overflow:visible;width:max-content;min-width:100%}
   <span id="syncSt" class="sync" onclick="openSyncLog()" title="클릭하면 동기화 결과 보기"></span>
   <button class="pri" onclick="addChars()">+ 캐릭터</button>
   <button onclick="openDB()">보스 가격</button>
-  <button onclick="syncAll(true,true)" title="게임 보스 스케줄러에 등록한 보스와 클리어 현황을 읽어 이 목록에 반영합니다">스케줄러 동기화</button>
+  <button onclick="syncAll(true,false)" title="게임 스케줄러의 클리어 현황을 반영합니다">스케줄러 동기화</button>
   <button onclick="openApi()">API 설정</button>
   <button onclick="openView()">보기 설정</button>
   <button onclick="exportData()">백업 저장</button>
@@ -190,6 +193,7 @@ main{flex:none;overflow:visible;width:max-content;min-width:100%}
   <label class="l">이미지 확대 (캐릭터가 작게 보이면 올리세요)</label><input type="range" id="vZoom" min="1" max="9" step="0.1" oninput="setView()">
   <label class="l">이미지 상하 위치</label><input type="range" id="vY" min="20" max="80" oninput="setView()">
   <label style="display:block;margin-top:8px"><input type="checkbox" id="vCrisp" onchange="setView()"> 선명하게 확대 (픽셀 그대로)</label>
+  <label style="display:block;margin-top:8px"><input type="checkbox" id="vMonthly" onchange="setView()"> 월간 보스 합산</label>
   <label style="display:block;margin-top:12px"><input type="checkbox" id="vDday" onchange="setView()"> D-DAY 남은 메소 표시</label>
   <label class="l">목표 날짜</label><input type="date" id="vDdayDate" onchange="setView()">
   <div class="row" style="margin-top:12px"><button onclick="resetView()">기본값</button><span style="flex:1"></span><button class="pri" onclick="dView.close()">닫기</button></div></dialog>
@@ -272,9 +276,9 @@ function targetWallDate(s){if(!s)return null;const p=s.split('-').map(Number);if
 function countThursdayResets(now,target){let d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),0,0,0));let diff=(4-d.getUTCDay()+7)%7;if(diff===0)diff=7;d=new Date(d.getTime()+diff*864e5);let count=0;while(d<=target){count++;d=new Date(d.getTime()+7*864e5)}return count}
 // 함수 countMonthlyResets: 현재 시각부터 목표 날짜까지 발생할 월 1일 초기화 횟수를 계산합니다.
 function countMonthlyResets(now,target){let y=now.getUTCFullYear(),m=now.getUTCMonth()+1;if(m>11){m=0;y++}let d=new Date(Date.UTC(y,m,1,0,0,0));let count=0;while(d<=target){count++;m++;if(m>11){m=0;y++}d=new Date(Date.UTC(y,m,1,0,0,0))}return count}
-// 함수 ddayMesos: 선택한 날짜까지 초기화될 주간·월간 보스를 포함해 모을 수 있는 메소를 계산합니다.
+// 함수 ddayMesos: 상단 합산 설정에 따라 주간·시즌·월간 보스의 목표일까지 메소를 계산합니다.
 function ddayMesos(){if(!V.ddayEnabled)return null;const target=targetWallDate(V.ddayDate);if(!target)return null;const now=kstWallNow();if(target<now)return 0;const weeklyResetCount=countThursdayResets(now,target),monthlyResetCount=countMonthlyResets(now,target);let total=0;
-  S.chars.forEach(c=>c.bosses.forEach(e=>{if(e.incomeExcluded)return;const b=bossOf(e.boss);if(!b||b.seasonal)return;const amount=price(e);if(!amount)return;
+  S.chars.forEach(c=>c.bosses.forEach(e=>{if(e.incomeExcluded)return;const b=bossOf(e.boss);if(!b||(b.monthly&&!V.monthlyEnabled))return;const amount=price(e);if(!amount)return;
     if(b.monthly)total+=amount*(e.cleared?monthlyResetCount:1+monthlyResetCount);
     else total+=amount*(e.cleared?weeklyResetCount:1+weeklyResetCount)}));return total}
 // 함수 save/load/norm: 저장소 읽기·쓰기와 이전 버전 데이터 호환 처리를 담당합니다.
@@ -310,8 +314,7 @@ function icon(b,cls,tag='span',extra=''){const im=!b.icon&&ICONS[b.name];
 // 함수 render: 캐릭터 열과 보스 카드 전체를 다시 렌더링하며 주간 수입 합계를 갱신합니다.
 function render(){
   $('tip').style.display='none';
-  // incomeExcluded가 false인 보스만 전체 예상 수입과 획득 수입에 포함합니다.
-  let g=0,t=0;S.chars.forEach(c=>weekly(c).forEach(e=>{if(e.incomeExcluded)return;t+=price(e);if(e.cleared)g+=price(e)}));
+  let g=0,t=0;S.chars.forEach(c=>c.bosses.forEach(e=>{const b=bossOf(e.boss);if(!b||(b.monthly&&!V.monthlyEnabled)||e.incomeExcluded)return;t+=price(e);if(e.cleared)g+=price(e)}));
   // D-DAY가 켜졌으면 기존 남은 메소 항목의 문구를 목표 날짜 문구로 바꿉니다.
   const dday=ddayMesos();
   const remainingText=V.ddayEnabled&&dday!==null
@@ -334,8 +337,7 @@ function render(){
       <button class="x" onclick="delChar('${c.id}')" title="삭제">✕</button></div>
     <div class="bar"><i style="width:${w.length?d.length/w.length*100:0}%"></i></div>
     ${ordered(c).map((e,ix,arr)=>{const b=bossOf(e.boss);if(!b)return'';
-      // 시즌보스는 최상단 고정이므로 위 점선을 표시하지 않고, 월간 구간 앞에만 구분선을 유지합니다.
-      const sep=b.monthly&&!(ix>0&&isMon(arr[ix-1]))?'<div class="msep"></div>':'';
+      const prev=arr[ix-1],sep=(b.monthly&&!(ix>0&&isMon(prev))||(!isSeason(b)&&ix>0&&isSeason(prev)&&!b.monthly))?'<div class="msep"></div>':'';
       return sep+`<div class="card ${e.cleared?'d':''}" draggable="true" ondragstart="ds(event,'e','${c.id}','${e.id}')" ondragend="dend()" ondragover="cardOver(event,this)" ondragleave="this.classList.remove('b','a')" ondrop="cardDrop(event,'${c.id}','${e.id}')" onclick="tg('${c.id}','${e.id}')">
       <div class="line">${icon(b,e.cleared?'':'gr')}
       <span class="dtag ${dc(e.diff)}" onclick="openPop(event,'${c.id}','${e.id}')">${esc(sd(e.diff))}</span>
@@ -366,18 +368,121 @@ function cands(q){q=q.replace(/\s+/g,'').toLowerCase();if(!q)return[];const out=
       if(sc>=0)out.push({b,d,sc})})});
   return out.sort((x,y)=>y.sc-x.sc).slice(0,8)}
 // 선택창 상태와 드래그 드롭 상태를 관리하는 변수입니다.
-let skipF=false;const ck={};
+let skipF=false;const ck={},schedulerImportState={};
 function fcs(cid){if(skipF){skipF=false;return}srch(cid)}
 function srch(cid){const v=$('q'+cid).value.trim();if(!v){ac[cid]=null;drawCk(cid);return}ac[cid]={list:cands(v),idx:0};drawAc(cid)}
-function drawCk(cid){const r=$('r'+cid),c=find(cid),m=ck[cid]||(ck[cid]=new Map()),old=r.querySelector('.ckl'),st=old?old.scrollTop:0;r.style.display='block';
-  r.innerHTML=`<div class="ckl">${S.bosses.filter(b=>!b.challengerOnly||isChallengerWorld(c)).map(b=>{const have=c.bosses.find(e=>e.boss==b.id);
-    return `<div class="ckr ${have?'have':''}">${icon(b,'')}<span class="bn">${esc(b.name)}${b.monthly?' <small>월간</small>':b.seasonal?' <small>시즌보스</small>':''}</span><span class="sp" style="flex:1"></span>${b.diffs.map((d,i)=>{const on=have?have.diff==d.d:m.get(b.id)===i;
-      return `<button class="dch ${on?'on':''} ${dc(d.d)}" ${have?'disabled':''} onclick="tgCk('${cid}','${b.id}',${i})">${esc(sd(d.d))}</button>`}).join('')}</div>`}).join('')}</div>
-    <div class="ckf"><span>${m.size}개 선택</span><span style="flex:1"></span><button onclick="clsAc('${cid}')">닫기</button><button class="pri" onclick="addCk('${cid}')" ${m.size?'':'disabled'}>선택한 보스 추가</button></div>`;
-  r.querySelector('.ckl').scrollTop=st}
+function drawCk(cid){
+  const r=$('r'+cid),c=find(cid),m=ck[cid]||(ck[cid]=new Map());
+  const state=schedulerImportState[cid]||(schedulerImportState[cid]={busy:false,message:''});
+  const old=r.querySelector('.ckl'),st=old?old.scrollTop:0;
+  r.style.display='block';
+  r.innerHTML=`<div class="ckl">${S.bosses.filter(b=>!b.challengerOnly||isChallengerWorld(c)).map(b=>{
+    const have=c.bosses.find(e=>e.boss==b.id);
+    return `<div class="ckr ${have?'have':''}">${icon(b,'')}<span class="bn">${esc(b.name)}${b.monthly?' <small>월간</small>':b.seasonal?' <small>시즌보스</small>':''}</span><span class="sp" style="flex:1"></span>${b.diffs.map((d,i)=>{
+      const on=have?have.diff==d.d:m.get(b.id)===i;
+      return `<button class="dch ${on?'on':''} ${dc(d.d)}" ${have?'disabled':''} onclick="tgCk('${cid}','${b.id}',${i})">${esc(sd(d.d))}</button>`
+    }).join('')}</div>`
+  }).join('')}</div>
+    <div class="ckf"><span>${m.size}개 선택</span><span class="ckmsg" title="${esc(state.message)}">${esc(state.message)}</span><span style="flex:1"></span>
+    <button onclick="importSchedulerBosses('${cid}')" ${state.busy?'disabled':''}>${state.busy?'동기화 중…':'인게임과 동기화'}</button>
+    <button onclick="clsAc('${cid}')">닫기</button><button class="pri" onclick="addCk('${cid}')" ${m.size?'':'disabled'}>선택한 보스 추가</button></div>`;
+  r.querySelector('.ckl').scrollTop=st;
+}
 function tgCk(cid,bid,i){const m=ck[cid];m.get(bid)===i?m.delete(bid):m.set(bid,i);drawCk(cid)}
 function clsAc(cid){$('r'+cid).style.display='none';if(pendR){pendR=false;setTimeout(render,400)}}
-function addCk(cid){const c=find(cid),m=ck[cid];m.forEach((i,bid)=>{const b=bossOf(bid);if(b&&(!b.challengerOnly||isChallengerWorld(c))&&!c.bosses.some(e=>e.boss==bid))c.bosses.push({id:uid(),boss:bid,diff:b.diffs[i].d,party:1,cleared:false,memo:''})});ck[cid]=new Map();save();render()}
+function addCk(cid){
+  const c=find(cid),m=ck[cid];
+  m.forEach((i,bid)=>{
+    const b=bossOf(bid);
+    if(b&&(!b.challengerOnly||isChallengerWorld(c))&&!c.bosses.some(e=>e.boss==bid)){
+      c.bosses.push({id:uid(),boss:bid,diff:b.diffs[i].d,party:1,cleared:false,memo:''});
+    }
+  });
+  ck[cid]=new Map();save();render();
+}
+async function importSchedulerBosses(cid){
+  const c=find(cid),state=schedulerImportState[cid];
+  if(!c||state.busy)return;
+  if(!localStorage.getItem('mapleApiKey')){
+    state.message='API Key를 먼저 등록하세요.';
+    drawCk(cid);openApi();
+    return;
+  }
+  if(!c.ocid){
+    state.message='이 캐릭터의 API 식별 정보가 없습니다.';
+    drawCk(cid);
+    return;
+  }
+  if(syncing){
+    state.message='다른 동기화가 진행 중입니다. 잠시 후 다시 시도하세요.';
+    drawCk(cid);
+    return;
+  }
+
+  state.busy=true;
+  syncing=true;
+  state.message='인게임 보스 정보와 동기화 중…';
+  drawCk(cid);
+  try{
+    const data=await api('/scheduler/character-state?ocid='+encodeURIComponent(c.ocid));
+    const items=(data.boss_contents||[]).filter(item=>
+      isT(item.registration_flag)&&!/daily/i.test(item.cycle||'')
+    );
+    let added=0,updated=0,unchanged=0,ignored=0;
+
+    items.forEach(item=>{
+      let match=mapItem(item);
+      if(match&&match.b.challengerOnly&&!isChallengerWorld(c)){
+        ignored++;
+        return;
+      }
+      if(!match&&autoAdd(item,{nb:[]}))match=mapItem(item);
+      if(!match||(match.b.challengerOnly&&!isChallengerWorld(c))){
+        ignored++;
+        return;
+      }
+      const existing=c.bosses.find(entry=>entry.boss===match.b.id);
+      if(existing){
+        const cleared=isT(item.complete_flag);
+        const party=Math.min(partyLimit(match.b,match.d),Math.max(1,Number(existing.party)||1));
+        if(existing.diff!==match.d||existing.cleared!==cleared||existing.party!==party){
+          existing.diff=match.d;
+          existing.party=party;
+          existing.cleared=cleared;
+          updated++;
+        }else{
+          unchanged++;
+        }
+        return;
+      }
+
+      c.bosses.push({
+        id:uid(),
+        boss:match.b.id,
+        diff:match.d,
+        party:1,
+        cleared:isT(item.complete_flag),
+        memo:''
+      });
+      added++;
+    });
+
+    save();
+    const result=[];
+    if(added)result.push(`${added}개 추가`);
+    if(updated)result.push(`${updated}개 갱신`);
+    if(unchanged)result.push(`${unchanged}개 변경 없음`);
+    if(ignored)result.push(`${ignored}개 제외`);
+    state.message=result.join(' · ')||'동기화할 보스가 없습니다.';
+    render();
+  }catch(e){
+    state.message='가져오기 실패: '+e.message;
+  }finally{
+    syncing=false;
+    state.busy=false;
+    if(find(cid))drawCk(cid);
+  }
+}
 function drawAc(cid){const r=$('r'+cid),a=ac[cid],c=find(cid),visible=a.list.map((x,k)=>({x,k})).filter(({x})=>!x.b.challengerOnly||isChallengerWorld(c));r.style.display='block';
   r.innerHTML=visible.length?visible.map(({x,k})=>`<div class="${k==a.idx?'sel':''}" onmousedown="event.preventDefault();addE('${cid}',${k})">${icon(x.b,'')}<span class="dtag ${dc(x.d.d)}">${esc(sd(x.d.d))}</span><span class="bn">${esc(x.b.name)}</span><span class="sp" style="flex:1"></span><span class="pr">${won(x.d.price)}</span></div>`).join(''):'<div class="none">일치하는 보스가 없습니다</div>'}
 function acKey(ev,cid){const a=ac[cid];if(ev.key=='Escape'){$('r'+cid).style.display='none';return}if(!a||!a.list.length)return;
@@ -478,17 +583,43 @@ async function doImp(){const ch=impL.filter(c=>impSel.has(c.ocid));if(!ch.length
 // 객체 DM: 스케줄러의 영어 난이도 값을 앱의 한국어 난이도로 변환합니다.
 const DM={easy:'이지',normal:'노말',hard:'하드',chaos:'카오스',extreme:'익스트림'};
 const nn=s=>String(s||'').replace(/\(.*?\)|\s+/g,'').replace(/이지|노멀|노말|하드|카오스|익스트림|익스/g,'').toLowerCase();
-function matchItem(x,b,diff){if(DM[x.difficulty]!==diff)return false;const cy=String(x.cycle||'');
-  if(cy&&(b.monthly?!/month/i.test(cy):/month|daily/i.test(cy)))return false;
-  const n=nn(x.content_name);return !!n&&[nn(b.name),...al(b.alias)].some(k=>k&&(k==n||n.includes(k)||k.includes(n)))}
-const isT=v=>String(v)==='true';
-const isChallengerWorld=c=>/챌린저/.test(String(c.worldName||c.world_name||''));
-function mapItem(x){const d=DM[x.difficulty];if(!d)return null;const b=S.bosses.find(b=>b.diffs.some(y=>y.d==d)&&matchItem(x,b,d));return b?{b,d}:null}
-function nameMatch(x,b){const n=nn(x.content_name);return !!n&&[nn(b.name),...al(b.alias)].some(k=>k&&(k==n||n.includes(k)||k.includes(n)))}
-function autoAdd(x,L){const dn=DM[x.difficulty],nm=String(x.content_name||'').trim();if(!dn||!nm)return false;
-  const eb=S.bosses.find(b=>nameMatch(x,b)),bn=eb?eb.name:nm;S.xd=S.xd||[];
-  if(S.xd.some(z=>z.boss==bn&&z.d==dn))return false;
-  S.xd.push({boss:bn,d:dn,price:0,m:/month/i.test(x.cycle||'')?1:0});S.bosses=buildBosses();L.nb.push(bn+' '+sd(dn));return true}
+function matchItem(item,boss,diff){
+  if(DM[item.difficulty]!==diff)return false;
+  const cycle=String(item.cycle||'');
+  if(cycle&&(boss.monthly?!/month/i.test(cycle):/month|daily/i.test(cycle)))return false;
+  const name=nn(item.content_name);
+  return !!name&&[nn(boss.name),...al(boss.alias)].some(alias=>
+    alias&&(alias==name||name.includes(alias)||alias.includes(name))
+  );
+}
+const isT=value=>String(value)==='true';
+const isChallengerWorld=character=>/챌린저/.test(String(character.worldName||character.world_name||''));
+function mapItem(item){
+  const diff=DM[item.difficulty];
+  if(!diff)return null;
+  const boss=S.bosses.find(candidate=>
+    candidate.diffs.some(entry=>entry.d===diff)&&matchItem(item,candidate,diff)
+  );
+  return boss?{b:boss,d:diff}:null;
+}
+function nameMatch(item,boss){
+  const name=nn(item.content_name);
+  return !!name&&[nn(boss.name),...al(boss.alias)].some(alias=>
+    alias&&(alias==name||name.includes(alias)||alias.includes(name))
+  );
+}
+function autoAdd(item,log){
+  const diff=DM[item.difficulty],name=String(item.content_name||'').trim();
+  if(!diff||!name)return false;
+  const existing=S.bosses.find(boss=>nameMatch(item,boss));
+  const bossName=existing?existing.name:name;
+  S.xd=S.xd||[];
+  if(S.xd.some(entry=>entry.boss===bossName&&entry.d===diff))return false;
+  S.xd.push({boss:bossName,d:diff,price:0,m:/month/i.test(item.cycle||'')?1:0});
+  S.bosses=buildBosses();
+  log.nb.push(bossName+' '+sd(diff));
+  return true;
+}
 let pendR=false;
 async function syncAll(force,pull,only){   // pull=true: 스케줄러에 등록된 보스를 목록에 추가/난이도 맞춤
   if(!localStorage.getItem('mapleApiKey'))return;
@@ -505,7 +636,7 @@ async function syncAll(force,pull,only){   // pull=true: 스케줄러에 등록�
     items.forEach(x=>{let m=mapItem(x);if(m&&m.b.challengerOnly&&!isChallengerWorld(c))m=null;if(!m&&pull&&autoAdd(x,L))m=mapItem(x);if(m&&m.b.challengerOnly&&!isChallengerWorld(c))m=null;if(!m){L.un.push(x.content_name+' '+(DM[x.difficulty]||x.difficulty));return}
       const nm=m.b.name+' '+sd(m.d);seen.add(m.b.id);let e=c.bosses.find(y=>y.boss==m.b.id);
       if(!e){if(!pull){L.nw.push(nm);return}e={id:uid(),boss:m.b.id,diff:m.d,party:1,cleared:false,memo:''};c.bosses.push(e);L.add.push(nm);added++}
-      else if(e.diff!==m.d){if(!pull){L.chg.push(nm+' (목록: '+sd(e.diff)+')');return}e.diff=m.d;L.chg.push(nm+' 로 변경')}
+      else if(e.diff!==m.d){if(!pull)L.chg.push(nm+' (목록: '+sd(e.diff)+')');else{e.diff=m.d;L.chg.push(nm+' 로 변경')}}
       if(isT(x.complete_flag)&&!e.cleared){e.cleared=true;newly++;L.hit.push(nm)}else L.ok.push(nm)});
     c.bosses.forEach(e=>{if(!seen.has(e.boss)&&bossOf(e.boss))L.miss.push(bossOf(e.boss).name+' '+sd(e.diff))});
     syncLog.push(L)}catch(e){err=err||c.name+' - '+e.message;if(/00007|00005|00010|접속 실패/.test(e.message))break}}
@@ -516,13 +647,13 @@ function openSyncLog(){const j=a=>esc(a.join(', ')||'없음');
   logBox.innerHTML=syncLog.length?syncLog.map(L=>`<b>${esc(L.n)}</b>\n  목록에 추가: ${j(L.add)}\n  난이도 변경/차이: ${j(L.chg)}\n  새로 클리어 반영: ${j(L.hit)}\n  스케줄러에만 있음(자동 갱신 중엔 추가 안 함): ${j(L.nw)}\n  목록에만 있음(수동 관리): ${j(L.miss)}\n  새로 만든 보스·난이도(보스 가격에서 가격 입력): ${j(L.nb)}\n  앱 보스 목록에 없는 등록 보스: ${j(L.un)}`).join('\n\n'):'아직 동기화 결과가 없습니다.';dLog.showModal()}
 
 /* 보기 설정 (이미지 크기·확대·위치) — 이 브라우저에 저장 */
-// 객체 V: 캐릭터 이미지 크기, 확대, 위치 및 선명도 보기 설정을 보관합니다.
-let V={size:88,zoom:5,y:50,crisp:1,ddayEnabled:false,ddayDate:''};try{Object.assign(V,JSON.parse(localStorage.getItem('mapleView')||'{}'))}catch(e){}
+// 객체 V: 캐릭터 이미지와 상단 보스 합산 및 D-DAY 보기 설정을 보관합니다.
+let V={size:88,zoom:5,y:50,crisp:1,monthlyEnabled:false,ddayEnabled:false,ddayDate:''};try{Object.assign(V,JSON.parse(localStorage.getItem('mapleView')||'{}'))}catch(e){}
 function applyView(){const r=document.documentElement.style;r.setProperty('--picsz',V.size+'px');r.setProperty('--imgzoom',V.zoom);r.setProperty('--imgy',V.y+'%');r.setProperty('--crisp',V.crisp?'pixelated':'auto')}
 // 함수 openView/setView/resetView: 보기 설정과 D-DAY 설정을 다이얼로그와 저장소에 동기화합니다.
-function openView(){vSize.value=V.size;vZoom.value=V.zoom;vY.value=V.y;vCrisp.checked=!!V.crisp;vDday.checked=!!V.ddayEnabled;vDdayDate.value=V.ddayDate||kstWallNow().toISOString().slice(0,10);if(!dView.open)dView.show()}
-function setView(){V={size:+vSize.value,zoom:+vZoom.value,y:+vY.value,crisp:vCrisp.checked?1:0,ddayEnabled:vDday.checked,ddayDate:vDdayDate.value};try{localStorage.setItem('mapleView',JSON.stringify(V))}catch(e){}applyView();render()}
-function resetView(){try{localStorage.removeItem('mapleView')}catch(e){}V={size:88,zoom:5,y:50,crisp:1,ddayEnabled:false,ddayDate:kstWallNow().toISOString().slice(0,10)};applyView();openView();render()}
+function openView(){vSize.value=V.size;vZoom.value=V.zoom;vY.value=V.y;vCrisp.checked=!!V.crisp;vMonthly.checked=!!V.monthlyEnabled;vDday.checked=!!V.ddayEnabled;vDdayDate.value=V.ddayDate||kstWallNow().toISOString().slice(0,10);if(!dView.open)dView.show()}
+function setView(){V={size:+vSize.value,zoom:+vZoom.value,y:+vY.value,crisp:vCrisp.checked?1:0,monthlyEnabled:vMonthly.checked,ddayEnabled:vDday.checked,ddayDate:vDdayDate.value};try{localStorage.setItem('mapleView',JSON.stringify(V))}catch(e){}applyView();render()}
+function resetView(){try{localStorage.removeItem('mapleView')}catch(e){}V={size:88,zoom:5,y:50,crisp:1,monthlyEnabled:false,ddayEnabled:false,ddayDate:kstWallNow().toISOString().slice(0,10)};applyView();openView();render()}
 applyView();
 
 /* 메모 말풍선 */
